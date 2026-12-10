@@ -2,6 +2,12 @@
 
 All notable changes to XSide. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.1-beta] - 2026-12-10
+
+### Fixed
+
+- **La fiche d'un appareil déjà à jour ne propose plus la mise à jour d'un autre appareil.** L'onglet « Mises à jour » d'un appareil vérifie désormais uniquement la version de CET appareil : un iPhone déjà sur la dernière version n'affiche plus comme sienne la mise à jour encore en attente sur un autre appareil (par exemple l'iPad).
+
 ## [1.3.0-beta] - 2026-11-23
 
 ### Changed
