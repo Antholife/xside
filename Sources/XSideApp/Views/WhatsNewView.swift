@@ -114,6 +114,24 @@ struct ReleaseNotes {
 
     static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "1.3.1", label: "beta", items: [
+                Item(symbol: "arrow.triangle.2.circlepath.circle.fill",
+                     title: L("whatsNew.130.sources.title"), text: L("whatsNew.130.sources.text")),
+                Item(symbol: "iphone.gen3",
+                     title: L("whatsNew.130.phonePage.title"), text: L("whatsNew.130.phonePage.text")),
+                Item(symbol: "arrow.up.circle.fill",
+                     title: L("whatsNew.130.launchUpdate.title"), text: L("whatsNew.130.launchUpdate.text")),
+                Item(symbol: "bolt.horizontal.circle.fill",
+                     title: L("whatsNew.130.liveModal.title"), text: L("whatsNew.130.liveModal.text")),
+                Item(symbol: "externaldrive.fill.badge.timemachine",
+                     title: L("whatsNew.130.fullBackup.title"), text: L("whatsNew.130.fullBackup.text")),
+                Item(symbol: "tray.and.arrow.down.fill",
+                     title: L("whatsNew.130.appData.title"), text: L("whatsNew.130.appData.text")),
+                Item(symbol: "arrow.uturn.backward.circle.fill",
+                     title: L("whatsNew.130.backupResilient.title"), text: L("whatsNew.130.backupResilient.text")),
+                Item(symbol: "checkmark.seal.fill",
+                     title: L("whatsNew.131.fix.title"), text: L("whatsNew.131.fix.text")),
+            ], thanks: []),
             ReleaseNotes(version: "1.2.0", label: "beta", items: [
                 Item(symbol: "puzzlepiece.extension.fill",
                      title: L("whatsNew.120.tweaks.title"), text: L("whatsNew.120.tweaks.text")),
