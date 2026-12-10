@@ -229,12 +229,19 @@ extension AppModel {
     }
 
     /// A manual check of one app and its tweaks (the fiche's button), whatever the schedule says.
-    /// Unlike the background pass it reports a variant to choose and every failure.
+    /// Unlike the background pass it reports a variant to choose and every failure. Scoped to THIS
+    /// fiche's device: the app is checked against that device's own baseline, not every installed
+    /// device's — otherwise the fiche of a device already on the latest showed another device's
+    /// pending update as if it were this one's (Anthony: iPhone on v1.2.1 still offered v1.2.1, which
+    /// was really the iPad's). Tweaks have no per-device baseline, so they are kept.
     func checkUpdatesNow(_ entry: AppEntry) async -> [UpdateCheckReport] {
         // The view's `entry.record` can be stale (a source added moments ago lives in `records`
         // already, not yet in the entry the view holds): check the fresh record, like installUpdateNow.
         let record = records.first(where: { $0.id == entry.record.id }) ?? entry.record
-        return await runUpdateChecks(updateTargets(of: record), userInitiated: true)
+        let targets = updateTargets(of: record).filter {
+            $0.device == nil || $0.device?.deviceID == entry.installation.deviceID
+        }
+        return await runUpdateChecks(targets, userInitiated: true)
     }
 
     /// The row menu's « Vérifier les mises à jour »: the check, then a toast when there is nothing
