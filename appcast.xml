@@ -5,6 +5,20 @@
     <link>https://github.com/Antholife/xside</link>
     <!-- items -->
     <item>
+      <title>XSide 1.3.1-beta</title>
+      <pubDate>Thu, 10 Dec 2026 11:33:11 +0100</pubDate>
+      <sparkle:version>651</sparkle:version>
+      <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Fixed</h3>
+<ul>
+<li><b>La fiche d'un appareil déjà à jour ne propose plus la mise à jour d'un autre appareil.</b> L'onglet « Mises à jour » d'un appareil vérifie désormais uniquement la version de CET appareil : un iPhone déjà sur la dernière version n'affiche plus comme sienne la mise à jour encore en attente sur un autre appareil (par exemple l'iPad).</li>
+</ul>]]></description>
+      <sparkle:fullReleaseNotesLink>https://github.com/Antholife/xside/releases</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/Antholife/xside/releases/download/v1.3.1-beta/XSide-1.3.1-beta.zip" sparkle:edSignature="0/ky3HdtiCkdzlOWwYcVuAilK/iTZZcT91wq9rTdryJDMAVJnNneIWZ9aRLLanrjtQnLC3R88xmnrqlpG1BoAQ==" length="19567589" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>XSide 1.3.0-beta</title>
       <pubDate>Mon, 23 Nov 2026 16:28:39 +0100</pubDate>
       <sparkle:version>647</sparkle:version>
