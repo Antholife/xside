@@ -232,6 +232,10 @@ public enum InstallSummary {
         case displayName(String), bundleID(String), version(String), customIcon
         case fileSharing, iPadFullScreen, proMotion, minimumOS(String)
         case shareKeychain(Bool)
+        /// « Sauvegarder les données » for this app.
+        case backupData(Bool)
+        /// The GitHub repo followed for updates, and what XSide does when a version comes out.
+        case updateSource(repo: String, mode: UpdateMode)
         /// iPhone Duo compatibility: the devices getting it (empty: none).
         case duoCompatibility([String])
         /// "Simulate signed-out iCloud": the devices getting it (empty: none).
@@ -278,7 +282,8 @@ public enum InstallSummary {
                              offersDuo: Bool = false, iCloudDevices: [String] = [],
                              offersICloud: Bool = false,
                              legacy32: Bool? = nil,
-                             tweaks devices: [DeviceTweaks] = []) -> (install: [Line], fixes: [Line], inApp: [Line], tweaks: [Line]) {
+                             tweaks devices: [DeviceTweaks] = [],
+                             updateSource: (repo: String, mode: UpdateMode)? = nil) -> (install: [Line], fixes: [Line], inApp: [Line], tweaks: [Line]) {
         var install: [Line] = []
         if let v = o.displayName { install.append(.displayName(v)) }
         if let v = o.customBundleID { install.append(.bundleID(v)) }
@@ -290,6 +295,9 @@ public enum InstallSummary {
         if let v = o.minimumOSVersion { install.append(.minimumOS(v)) }
         if install.isEmpty { install.append(.appUnchanged) }
         if offersKeychain { install.append(.shareKeychain(o.shareKeychain)) }
+        // Both chosen in the options step: nil backupData is on (an app installed before the option).
+        install.append(.backupData(o.backupData ?? true))
+        if let updateSource { install.append(.updateSource(repo: updateSource.repo, mode: updateSource.mode)) }
         var fixes: [Line] = []
         if offersDuo || !duoDevices.isEmpty { fixes.append(.duoCompatibility(duoDevices)) }
         if offersICloud || !iCloudDevices.isEmpty { fixes.append(.iCloudSignedOut(iCloudDevices)) }

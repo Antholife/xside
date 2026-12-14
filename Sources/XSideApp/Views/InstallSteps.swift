@@ -121,7 +121,13 @@ struct InstallSummaryView: View {
                                              let converted = on.filter { if case .converted? = $0.verdict(on: id) { true } else { false } }
                                              return InstallSummary.DeviceTweaks(device: deviceName(id), count: on.count,
                                                                                 converted: converted.count)
-                                         })
+                                         },
+                                         // Only what will be saved: a valid link and a chosen variant
+                                         // (`persistUpdateSource` keeps nothing otherwise).
+                                         updateSource: flow.draft.updateVariant == nil ? nil
+                                             : GitHubSource.parse(flow.draft.updateSourceURL).map {
+                                                 (repo: "\($0.owner)/\($0.repo)", mode: flow.draft.updateMode)
+                                             })
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle(L("install.summary.title"))
             group(L("install.optionsTitle"), lines.install, step: InstallFlow.optionsStep)
@@ -226,6 +232,9 @@ struct InstallSummaryView: View {
         case .minimumOS(let v): (L("install.field.minOS"), v)
         case .shareKeychain(let on):
             (L("install.field.shareKeychain", flow.info.map(InstallOptionsSection.vendor(of:)) ?? ""), yesNo(on))
+        case .backupData(let on): (L("install.backupData"), yesNo(on))
+        case .updateSource(let repo, let mode):
+            (L("update.source.title"), repo + " · " + L(mode == .auto ? "update.mode.auto" : "update.mode.notify"))
         case .duoCompatibility(let devices):
             (L("duo.option"), devices.isEmpty ? yesNo(false) : devices.joined(separator: ", "))
         case .iCloudSignedOut(let devices):

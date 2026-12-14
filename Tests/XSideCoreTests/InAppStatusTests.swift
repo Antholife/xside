@@ -242,7 +242,7 @@ struct InstallSummaryTests {
         let s = InstallSummary.lines(options: InstallOptions(), inApp: InAppSettings.defaults(reminder: true, at: t0),
                                      withoutXSideFeatures: false, openAppAfter: true, openTrustPage: true,
                                      offersKeychain: false)
-        #expect(s.install == [.appUnchanged, .openAppAfter(true), .openTrustPage(true)])
+        #expect(s.install == [.appUnchanged, .backupData(true), .openAppAfter(true), .openTrustPage(true)])
         #expect(s.inApp == [.xsideFeatures(true), .messages(.all), .showValidity(true), .alertLate(true),
                             .refreshCard(true), .reminder(true), .language(.automatic), .autoRefresh(true)])
     }
@@ -257,14 +257,26 @@ struct InstallSummaryTests {
         // The Trust page only opens with the app: not listed when the app isn't opened.
         #expect(s.install == [.displayName("Tube"), .bundleID("a.b"), .version("2.0"), .customIcon,
                               .fileSharing, .iPadFullScreen, .proMotion, .minimumOS("15.0"),
-                              .shareKeychain(true), .openAppAfter(false)])
+                              .shareKeychain(true), .backupData(true), .openAppAfter(false)])
+    }
+
+    /// Chosen in the options step, so listed there: whether the app's data is backed up, and the GitHub
+    /// repo it follows for updates with what XSide does when a version comes out (1.3 additions the
+    /// summary was missing).
+    @Test func backupAndUpdateSourceAreListed() {
+        var o = InstallOptions(); o.backupData = false
+        let s = InstallSummary.lines(options: o, inApp: InAppSettings.defaults(reminder: true, at: t0),
+                                     withoutXSideFeatures: false, openAppAfter: false, openTrustPage: true,
+                                     offersKeychain: false, updateSource: (repo: "itzzace/ytkace", mode: .auto))
+        #expect(s.install == [.appUnchanged, .backupData(false), .updateSource(repo: "itzzace/ytkace", mode: .auto),
+                              .openAppAfter(false)])
     }
 
     @Test func keychainListedWhenOfferedEvenOff() {
         let s = InstallSummary.lines(options: InstallOptions(), inApp: InAppSettings.defaults(reminder: true, at: t0),
                                      withoutXSideFeatures: false, openAppAfter: true, openTrustPage: false,
                                      offersKeychain: true)
-        #expect(s.install == [.appUnchanged, .shareKeychain(false), .openAppAfter(true), .openTrustPage(false)])
+        #expect(s.install == [.appUnchanged, .shareKeychain(false), .backupData(true), .openAppAfter(true), .openTrustPage(false)])
     }
 
     /// iPhone Duo compatibility: the devices getting it, or "No" when a Duo is among the targets;
@@ -277,7 +289,7 @@ struct InstallSummaryTests {
             return (s.install, s.fixes)
         }
         #expect(lines(["iPhone Duo"], offered: true).fixes == [.duoCompatibility(["iPhone Duo"]), .legacy32(nil)])
-        #expect(lines(["iPhone Duo"], offered: true).install == [.appUnchanged, .openAppAfter(false)])
+        #expect(lines(["iPhone Duo"], offered: true).install == [.appUnchanged, .backupData(true), .openAppAfter(false)])
         #expect(lines([], offered: true).fixes == [.duoCompatibility([]), .legacy32(nil)])
         #expect(lines([], offered: false).fixes == [.legacy32(nil)])
         // Turned on for a device that isn't a Duo: still listed.
@@ -291,7 +303,7 @@ struct InstallSummaryTests {
                                      offersKeychain: false, duoDevices: ["Duo"], offersDuo: true,
                                      iCloudDevices: [], offersICloud: true, legacy32: true)
         #expect(s.fixes == [.duoCompatibility(["Duo"]), .iCloudSignedOut([]), .legacy32(true)])
-        #expect(s.install == [.appUnchanged, .openAppAfter(false)])
+        #expect(s.install == [.appUnchanged, .backupData(true), .openAppAfter(false)])
         #expect(s.inApp == [.xsideFeatures(false)])
     }
 
