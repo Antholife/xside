@@ -194,7 +194,7 @@
 "journey.how.sideload.title" = "Le sideloading";
 "journey.how.sideload.text" = "Installer toi-même une app sur ton iPhone, hors de l'App Store, à partir d'un fichier .ipa.";
 "journey.how.refresh.title" = "7 jours, puis XSide prend le relais";
-"journey.how.refresh.text" = "Avec un compte Apple gratuit, une app marche 7 jours, puis elle ne s'ouvre plus. XSide la rafraîchit tout seul environ 2 jours avant l'expiration, en USB ou en Wi-Fi, et te prévient quand c'est fait ou si ça échoue.";
+"journey.how.refresh.text" = "Avec un compte Apple gratuit, une app marche 7 jours, puis elle ne s'ouvre plus. XSide la rafraîchit tout seul avant l'expiration (2 jours avant par défaut, tu règles ça plus loin), en USB ou en Wi-Fi, et te prévient quand c'est fait ou si ça échoue.";
 "journey.know.title" = "Bon à savoir";
 "journey.know.subtitle" = "Un compte gratuit suffit, avec quelques limites.";
 "journey.know.limits.title" = "Les limites du compte gratuit";
@@ -214,7 +214,7 @@
 "journey.account.step2" = "Clique sur ＋, choisis « Apple Account » (compte Apple), puis connecte-toi.";
 "journey.account.step3" = "Reviens ici : XSide détecte ton compte tout seul.";
 "journey.notifications.title" = "Notifications";
-"journey.notifications.subtitle" = "XSide te prévient quand une app ne peut pas être rafraîchie (échec, appareil introuvable, câble USB nécessaire) et quand Xcode, ton compte Apple ou ton certificat posent problème, pour qu'aucune app n'expire sans que tu le saches. Et, si tu veux, quand un rafraîchissement réussit.";
+"journey.notifications.subtitle" = "XSide te prévient quand une app ne peut pas être rafraîchie (échec, appareil introuvable, câble USB nécessaire), quand Xcode, ton compte Apple ou ton certificat posent problème, et quand une mise à jour de tes apps sort ou s'installe, pour qu'aucune app n'expire sans que tu le saches. Et, si tu veux, dans les cas ci-dessous.";
 "journey.notifications.checking" = "Vérification…";
 "journey.notifications.notDetermined" = "Pas encore autorisées";
 "journey.notifications.allow" = "Autoriser";
@@ -277,6 +277,21 @@
 
 "journey.know.background.title" = "Laisse XSide tourner";
 "journey.know.background.text" = "XSide vit dans la barre des menus, en haut de l'écran. Laisse-le tourner : s'il est quitté, il ne rafraîchit plus tes apps. Garde le lancement à l'ouverture de session activé pour qu'il reparte tout seul quand tu allumes ton Mac.";
+"journey.welcome.updates" = "Il suit les nouvelles versions de tes apps sur GitHub et sauvegarde leurs données.";
+"journey.ready.panel" = "Clique sur l'icône XSide de la barre des menus : « Installer une app » pour choisir un .ipa, « Mes apps » pour tout régler.";
+"journey.refresh.title" = "Quand rafraîchir";
+"journey.refresh.subtitle" = "XSide rafraîchit tes apps tout seul avant qu'elles expirent. Choisis à quel moment : tu pourras le changer dans Réglages > Rafraîchissement.";
+"journey.inApps.title" = "XSide dans tes apps";
+"journey.inApps.subtitle" = "XSide glisse un petit module dans chaque app qu'il installe. Ce que tu règles ici vaut pour les prochaines installations, puis chaque app garde ses propres réglages.";
+"journey.inApps.messages" = "Des messages dans l'app : validité restante, alerte si elle n'a pas été rafraîchie, rappel avant l'expiration.";
+"journey.inApps.settings" = "Une page « Réglages XSide » dans les Réglages de l'iPhone, pour piloter l'app depuis le téléphone : rafraîchir, mettre en pause, mises à jour, compatibilité, sauvegardes.";
+"journey.inApps.live" = "En direct avec ton Mac : une action lancée d'un côté s'affiche de l'autre, avec sa progression.";
+"journey.inApps.footer" = "Pour une app précise : Réglages > Mes apps, ou sur l'iPhone dans ses Réglages XSide.";
+"journey.data.title" = "Tes données";
+"journey.data.subtitle" = "XSide peut sauvegarder les données de tes apps (progression, connexions, réglages) sur ton Mac, pour les remettre après une réinstallation ou sur un autre appareil.";
+"journey.data.footer" = "Valable pour les prochaines installations. Sauvegarde complète de toutes tes apps : Réglages > Données des apps.";
+"journey.updates.title" = "Mises à jour de tes apps";
+"journey.updates.subtitle" = "À l'installation, colle le lien GitHub d'une app : XSide surveille ses nouvelles versions, te prévient ou les installe seul. Il vérifie aussi à chaque ouverture de l'app.";
 "background.hint.title" = "XSide continue en arrière-plan";
 "background.hint.text" = "Il reste dans la barre des menus, en haut de l'écran, et rafraîchit tes apps tout seul. Si tu le quittes, plus aucun rafraîchissement : tes apps arrêtent de s'ouvrir au bout de 7 jours.";
 "background.hint.ok" = "Compris";

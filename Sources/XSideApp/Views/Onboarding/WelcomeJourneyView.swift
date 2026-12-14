@@ -80,6 +80,10 @@ private struct WelcomeJourneyView: View {
         case .certificate: CertificateStepView(model: model)
         case .notifications: NotificationsStepView(permission: notifications)
         case .launchAtLogin: LaunchAtLoginStepView(login: login)
+        case .refresh: RefreshStepView(model: model)
+        case .inApps: InAppsStepView()
+        case .data: DataStepView()
+        case .updates: UpdatesStepView()
         case .device: DeviceStepView(model: model)
         case .ready: ReadyStepView()
         }

@@ -6,9 +6,13 @@ enum WelcomeWindow {
     static let id = "welcome"
 }
 
-/// The steps of the first-launch journey, in order: the concepts first, then the checks.
+/// The steps of the first-launch journey, in order: the concepts first, then the checks, then the
+/// preferences (each pre-filled with the current defaults: « Continuer » keeps them, and they are the
+/// same settings as in Settings), then the devices.
 enum JourneyStep: Int, CaseIterable, Comparable {
-    case language, welcome, howItWorks, goodToKnow, xcode, account, certificate, notifications, launchAtLogin, device, ready
+    case language, welcome, howItWorks, goodToKnow, xcode, account, certificate, notifications, launchAtLogin
+    case refresh, inApps, data, updates
+    case device, ready
 
     /// `@AppStorage` key: true once "Finish" was pressed.
     static let completedKey = "onboardingCompleted"

@@ -5,15 +5,24 @@ import SwiftUI
 struct NotificationsStepView: View {
     let permission: NotificationPermission
     @AppStorage(Notifier.notifyRefreshSuccessKey) private var notifyRefreshSuccess = true
+    @AppStorage(AppModel.notifyCrashKey) private var notifyCrash = true
+    @AppStorage(AppModel.notifyAppRemovedKey) private var notifyAppRemoved = true
 
     var body: some View {
         JourneyPage(symbol: "bell.badge.fill", title: L("journey.notifications.title"),
                     subtitle: L("journey.notifications.subtitle")) {
             VStack(spacing: 14) {
                 NotificationPermissionCard(permission: permission)
-                Toggle(L("settings.notifyRefreshSuccess"), isOn: $notifyRefreshSuccess)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 12.5))
+                // The optional ones, as in Settings > Notifications (failures always notify).
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(L("settings.notifyRefreshSuccess"), isOn: $notifyRefreshSuccess)
+                    Toggle(L("settings.notifyCrash"), isOn: $notifyCrash)
+                    Toggle(L("settings.notifyAppRemoved"), isOn: $notifyAppRemoved)
+                }
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12.5))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 6)
             }
         }
         .task { await permission.refresh() }

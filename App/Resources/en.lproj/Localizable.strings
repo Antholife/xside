@@ -194,7 +194,7 @@
 "journey.how.sideload.title" = "Sideloading";
 "journey.how.sideload.text" = "Installing an app on your iPhone yourself, outside the App Store, from an .ipa file.";
 "journey.how.refresh.title" = "7 days, then XSide takes over";
-"journey.how.refresh.text" = "With a free Apple Account, an app works for 7 days, then stops opening. XSide refreshes it by itself about 2 days before it expires, with USB or over Wi-Fi, and tells you when it's done or if it fails.";
+"journey.how.refresh.text" = "With a free Apple Account, an app works for 7 days, then stops opening. XSide refreshes it by itself before it expires (2 days before by default, you set this further on), with USB or over Wi-Fi, and tells you when it's done or if it fails.";
 "journey.know.title" = "Good to know";
 "journey.know.subtitle" = "A free account is all you need, with a few limits.";
 "journey.know.limits.title" = "Free-account limits";
@@ -214,7 +214,7 @@
 "journey.account.step2" = "Click ＋, choose Apple Account, then sign in.";
 "journey.account.step3" = "Come back here: XSide detects your account by itself.";
 "journey.notifications.title" = "Notifications";
-"journey.notifications.subtitle" = "XSide tells you when an app can't be refreshed (failure, device not found, USB cable needed) and when Xcode, your Apple Account or your certificate has a problem, so no app expires without you knowing. And, if you like, when a refresh succeeds.";
+"journey.notifications.subtitle" = "XSide tells you when an app can't be refreshed (failure, device not found, USB cable needed), when Xcode, your Apple Account or your certificate has a problem, and when an update of your apps comes out or installs, so no app expires without you knowing. And, if you like, in the cases below.";
 "journey.notifications.checking" = "Checking…";
 "journey.notifications.notDetermined" = "Not allowed yet";
 "journey.notifications.allow" = "Allow";
@@ -277,6 +277,21 @@
 
 "journey.know.background.title" = "Keep XSide running";
 "journey.know.background.text" = "XSide lives in the menu bar, at the top of the screen. Keep it running: once quit, it no longer refreshes your apps. Keep launch at login on so it starts again by itself when you turn on your Mac.";
+"journey.welcome.updates" = "It follows your apps' new versions on GitHub and backs up their data.";
+"journey.ready.panel" = "Click the XSide icon in the menu bar: \"Install an app\" to pick an .ipa, \"My apps\" to set everything.";
+"journey.refresh.title" = "When to refresh";
+"journey.refresh.subtitle" = "XSide refreshes your apps by itself before they expire. Choose when: you can change it later in Settings > Refreshing.";
+"journey.inApps.title" = "XSide in your apps";
+"journey.inApps.subtitle" = "XSide adds a small module to each app it installs. What you set here applies to the next installs, then each app keeps its own settings.";
+"journey.inApps.messages" = "Messages in the app: time left, an alert if it wasn't refreshed, a reminder before it expires.";
+"journey.inApps.settings" = "An \"XSide Settings\" page in the iPhone's Settings, to drive the app from the phone: refresh, pause, updates, compatibility, backups.";
+"journey.inApps.live" = "Live with your Mac: an action started on one side shows on the other, with its progress.";
+"journey.inApps.footer" = "For one app: Settings > My apps, or on the iPhone in its XSide Settings.";
+"journey.data.title" = "Your data";
+"journey.data.subtitle" = "XSide can back up your apps' data (progress, logins, settings) on your Mac, to put it back after a reinstall or on another device.";
+"journey.data.footer" = "Applies to the next installs. A full backup of all your apps: Settings > App data.";
+"journey.updates.title" = "Your apps' updates";
+"journey.updates.subtitle" = "At install, paste an app's GitHub link: XSide watches for its new versions, tells you or installs them by itself. It also checks each time you open the app.";
 "background.hint.title" = "XSide keeps running in the background";
 "background.hint.text" = "It stays in the menu bar, at the top of the screen, and refreshes your apps by itself. If you quit it, nothing gets refreshed anymore: your apps stop opening after 7 days.";
 "background.hint.ok" = "Got it";

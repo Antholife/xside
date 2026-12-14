@@ -117,6 +117,48 @@ extension StatusCard where Accessory == EmptyView {
 }
 
 /// A bullet with an SF Symbol (welcome and ready steps).
+/// A setting inside a journey step: its icon, title and note, the control on the right, on the same
+/// card as the other step rows. It writes the very setting Settings shows.
+struct JourneyOptionRow<Control: View>: View {
+    let symbol: String
+    let title: String
+    var note: String? = nil
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.brand)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                if let note {
+                    Text(note)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            control
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+    }
+}
+
+extension View {
+    /// A switch in a journey option row, in the brand color.
+    func journeySwitch() -> some View { toggleStyle(.switch).tint(Theme.violet).labelsHidden() }
+    /// A menu picker in a journey option row.
+    func journeyMenu() -> some View { pickerStyle(.menu).labelsHidden().fixedSize() }
+}
+
 struct FeatureRow: View {
     let symbol: String
     let text: String
