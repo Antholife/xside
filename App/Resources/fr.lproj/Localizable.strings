@@ -277,6 +277,11 @@
 
 "journey.know.background.title" = "Laisse XSide tourner";
 "journey.know.background.text" = "XSide vit dans la barre des menus, en haut de l'écran. Laisse-le tourner : s'il est quitté, il ne rafraîchit plus tes apps. Garde le lancement à l'ouverture de session activé pour qu'il reparte tout seul quand tu allumes ton Mac.";
+"journey.refresh.pause.note" = "Pour couper les rafraîchissements un moment, par exemple en déplacement.";
+"journey.install.title" = "Installer une app";
+"journey.install.subtitle" = "Ce que fait la fenêtre d'installation par défaut. Tu peux tout changer au moment d'installer.";
+"journey.xsideUpdates.title" = "XSide à jour";
+"journey.xsideUpdates.subtitle" = "XSide lui-même reçoit des mises à jour : corrections et nouveautés. Choisis comment il se met à jour.";
 "journey.welcome.updates" = "Il suit les nouvelles versions de tes apps sur GitHub et sauvegarde leurs données.";
 "journey.ready.panel" = "Clique sur l'icône XSide de la barre des menus : « Installer une app » pour choisir un .ipa, « Mes apps » pour tout régler.";
 "journey.refresh.title" = "Quand rafraîchir";

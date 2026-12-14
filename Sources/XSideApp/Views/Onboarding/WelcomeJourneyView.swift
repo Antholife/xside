@@ -81,9 +81,11 @@ private struct WelcomeJourneyView: View {
         case .notifications: NotificationsStepView(permission: notifications)
         case .launchAtLogin: LaunchAtLoginStepView(login: login)
         case .refresh: RefreshStepView(model: model)
+        case .install: InstallStepView()
         case .inApps: InAppsStepView()
         case .data: DataStepView()
         case .updates: UpdatesStepView()
+        case .xsideUpdates: XSideUpdatesStepView(updater: model.updater)
         case .device: DeviceStepView(model: model)
         case .ready: ReadyStepView()
         }

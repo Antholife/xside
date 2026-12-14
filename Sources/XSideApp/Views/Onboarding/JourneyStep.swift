@@ -11,7 +11,7 @@ enum WelcomeWindow {
 /// same settings as in Settings), then the devices.
 enum JourneyStep: Int, CaseIterable, Comparable {
     case language, welcome, howItWorks, goodToKnow, xcode, account, certificate, notifications, launchAtLogin
-    case refresh, inApps, data, updates
+    case refresh, install, inApps, data, updates, xsideUpdates
     case device, ready
 
     /// `@AppStorage` key: true once "Finish" was pressed.

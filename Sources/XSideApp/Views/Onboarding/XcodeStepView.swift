@@ -53,7 +53,10 @@ struct XcodeStepView: View {
                     StatusCard(status: .checking, title: L("journey.xcode.checking"))
                 case .done:
                     StatusCard(status: .done, title: doneTitle)
-                    if let using = usingCaption {
+                    // Several Xcode apps: pick one here, as in Settings > Signature.
+                    if model.xcodes.count > 1 {
+                        XcodePicker(model: model).fixedSize()
+                    } else if let using = usingCaption {
                         caption(using)
                     }
                     if model.unreadyBetaXcode != nil {

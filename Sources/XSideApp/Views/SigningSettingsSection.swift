@@ -126,7 +126,7 @@ extension URL {
 
 /// "Xcode in use": Automatic (what XSide picks) or one of the Xcode apps found. Shown when there
 /// is a choice to make (several Xcode apps), or to go back to Automatic.
-private struct XcodePicker: View {
+struct XcodePicker: View {
     let model: AppModel
 
     var body: some View {

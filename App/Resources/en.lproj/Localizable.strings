@@ -277,6 +277,11 @@
 
 "journey.know.background.title" = "Keep XSide running";
 "journey.know.background.text" = "XSide lives in the menu bar, at the top of the screen. Keep it running: once quit, it no longer refreshes your apps. Keep launch at login on so it starts again by itself when you turn on your Mac.";
+"journey.refresh.pause.note" = "To stop refreshes for a while, for example when you're away.";
+"journey.install.title" = "Installing an app";
+"journey.install.subtitle" = "What the install window does by default. You can change everything when you install.";
+"journey.xsideUpdates.title" = "Keeping XSide up to date";
+"journey.xsideUpdates.subtitle" = "XSide itself gets updates: fixes and new features. Choose how it updates.";
 "journey.welcome.updates" = "It follows your apps' new versions on GitHub and backs up their data.";
 "journey.ready.panel" = "Click the XSide icon in the menu bar: \"Install an app\" to pick an .ipa, \"My apps\" to set everything.";
 "journey.refresh.title" = "When to refresh";
