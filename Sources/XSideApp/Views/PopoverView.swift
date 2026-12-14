@@ -624,6 +624,8 @@ private struct ActionTileLabel: View {
     let title: String
 
     var body: some View {
+        // Icon and title as one block, centered both ways in the tile: a one-line title no longer sits
+        // high above an empty second line (Anthony: « centrer tout le bloc dans la case »).
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
             Text(title)
@@ -631,10 +633,9 @@ private struct ActionTileLabel: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
-                .frame(height: 30)
                 .padding(.horizontal, 4)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .frame(height: 64)
     }
 }
@@ -662,14 +663,20 @@ private struct ActionTileBody: View {
             .background {
                 if prominent {
                     shape.fill(Theme.brand)
-                        .shadow(color: Theme.violet.opacity(isHovering ? 0.45 : 0.3), radius: isHovering ? 8 : 5, y: 2)
+                        .shadow(color: Theme.violet.opacity(isHovering ? 0.5 : 0.35), radius: isHovering ? 8 : 5, y: 2)
                 } else {
-                    shape.fill(Theme.violet.opacity(isHovering ? 0.16 : 0.09))
+                    // An opaque card under the tint: the popover is translucent, and a bare 9 % tint
+                    // vanished over a busy or dark app behind it (Anthony: « presque illisible »).
+                    ZStack {
+                        shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                        shape.fill(Theme.violet.opacity(isHovering ? 0.22 : 0.13))
+                    }
+                    .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
                 }
             }
-            .overlay(shape.strokeBorder(prominent ? Color.white.opacity(0.18) : Theme.violet.opacity(0.18), lineWidth: 0.5))
+            .overlay(shape.strokeBorder(prominent ? Color.white.opacity(0.25) : Theme.violet.opacity(0.4), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(shape)
             .onHover { isHovering = $0 && isEnabled }
             .animation(.easeOut(duration: 0.15), value: isHovering)
