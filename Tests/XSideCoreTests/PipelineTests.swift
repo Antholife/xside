@@ -340,6 +340,39 @@ struct PipelineTests {
         #expect(stored.lastErrorKey == nil)
     }
 
+    /// An update reinstalls an existing installation: the release it installs must be the device's
+    /// baseline AND what the phone's Status shows the moment it's signed. Before, both kept the
+    /// previous release until `markInstalled` ran afterwards: the new app's Status said v1.2.1 after
+    /// updating to v1.2.2, and a check meanwhile still offered v1.2.2 (Anthony, 2026-12-14).
+    @Test func update_stampsTheInstalledReleaseOnTheBaselineAndTheStatus() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        var before = Installation(deviceID: "dev-1", installedAt: fixedNow, expiresAt: expiry.addingTimeInterval(-1))
+        before.installedTag = "v1.2.1"; before.installedName = "YTKACE v1.2.1"; before.installedTrigger = "t1"
+        try await f.library.upsert(before, for: f.record.id)
+        let result = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env,
+                                                    installedRelease: InstalledRelease(tag: "v1.2.2", name: "YTKACE v1.2.2", trigger: "t2"))
+        #expect(result.installedTag == "v1.2.2")
+        #expect(result.installedName == "YTKACE v1.2.2")
+        #expect(result.installedTrigger == "t2")
+        let stored = try #require(await f.library.records().first?.installations.first)
+        #expect(stored.installedTag == "v1.2.2")
+        let facts = try #require(await f.log.facts.last ?? nil)
+        #expect(facts.installedTag == "v1.2.2")
+        #expect(facts.installedName == "YTKACE v1.2.2")
+    }
+
+    /// A plain refresh re-signs the same release: the baseline and the Status keep the previous one.
+    @Test func refresh_keepsThePreviousReleaseOnTheBaselineAndTheStatus() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        var before = Installation(deviceID: "dev-1", installedAt: fixedNow, expiresAt: expiry.addingTimeInterval(-1))
+        before.installedTag = "v1.2.1"; before.installedName = "YTKACE v1.2.1"; before.installedTrigger = "t1"
+        try await f.library.upsert(before, for: f.record.id)
+        let result = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env, refresh: true)
+        #expect(result.installedTag == "v1.2.1")
+        let facts = try #require(await f.log.facts.last ?? nil)
+        #expect(facts.installedName == "YTKACE v1.2.1")
+    }
+
     private func seedInstallation(_ f: Fixture, options: InstallOptions? = nil) async throws {
         try await f.library.upsert(Installation(deviceID: "dev-1", installedAt: fixedNow,
                                                 expiresAt: expiry.addingTimeInterval(-1)), for: f.record.id)

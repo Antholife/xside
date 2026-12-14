@@ -1546,6 +1546,10 @@
 "settings.downloads.keep" = "Conserver les IPA téléchargés";
 "settings.downloads.keep.note" = "Copie chaque IPA téléchargé (mises à jour, installation de la plus récente) dans un dossier à toi.";
 "settings.downloads.folder" = "Dossier";
+"settings.downloads.onUpdate" = "Nouvelle version d'une app";
+"settings.downloads.onUpdate.note" = "Remplacer supprime la copie que XSide avait gardée pour la version précédente de cette app : seulement celle-là, et seulement dans ce dossier. Sans dossier, XSide ne garde de toute façon qu'un IPA par app.";
+"settings.downloads.onUpdate.keep" = "Tout garder";
+"settings.downloads.onUpdate.replace" = "Remplacer la précédente";
 "settings.downloads.choose" = "Choisir…";
 "settings.downloads.none" = "Aucun dossier choisi";
 "update.interval.title" = "Fréquence de vérification";

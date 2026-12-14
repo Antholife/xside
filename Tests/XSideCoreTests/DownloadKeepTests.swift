@@ -53,4 +53,39 @@ import Testing
         #expect(DownloadKeep.disambiguate("App_1.ipa", existing: ["App_1.ipa"]) == "App_1 (2).ipa")
         #expect(DownloadKeep.disambiguate("App_1.ipa", existing: ["App_1.ipa", "App_1 (2).ipa"]) == "App_1 (3).ipa")
     }
+
+    // « Remplacer la version précédente »: only the file XSide itself kept last for this app, and only
+    // in the folder chosen now (Anthony: 14 updates must not leave 14 IPAs).
+
+    @Test func previousToRemove_replaceRemovesTheLastKeptFile() {
+        #expect(DownloadKeep.previousToRemove(tracked: "/K/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: true) == "/K/YouTube_1.2.1.ipa")
+    }
+
+    @Test func previousToRemove_keepAllRemovesNothing() {
+        #expect(DownloadKeep.previousToRemove(tracked: "/K/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: false) == nil)
+    }
+
+    @Test func previousToRemove_nothingTrackedRemovesNothing() {
+        #expect(DownloadKeep.previousToRemove(tracked: nil, kept: "/K/YouTube_1.2.2.ipa", folder: "/K", replace: true) == nil)
+    }
+
+    @Test func previousToRemove_neverTheFileJustKept() {
+        // Same version kept twice lands on the same path: it must not delete what it just wrote.
+        #expect(DownloadKeep.previousToRemove(tracked: "/K/YouTube_1.2.2.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: true) == nil)
+    }
+
+    @Test func previousToRemove_notOutsideTheFolderChosenNow() {
+        // The folder changed since: the old copy belongs to the old folder, it stays.
+        #expect(DownloadKeep.previousToRemove(tracked: "/Old/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: true) == nil)
+        // A path that only starts like the folder is not in it.
+        #expect(DownloadKeep.previousToRemove(tracked: "/K2/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: true) == nil)
+        // Nor one in a subfolder of it.
+        #expect(DownloadKeep.previousToRemove(tracked: "/K/sub/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
+                                              folder: "/K", replace: true) == nil)
+    }
 }

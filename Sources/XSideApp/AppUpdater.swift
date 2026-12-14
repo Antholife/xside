@@ -127,11 +127,14 @@ extension AppModel {
         do {
             // No `importedInto`: that would reinstall the stored (old) IPA. Without it the new IPA is
             // imported over the record found by bundle id (same id, options and data kept).
-            let updated = try await importAndInstall(ipa, on: device, isUpdate: true)
+            // The release goes with the signing: the device's baseline and the phone's Status show it
+            // as soon as the app is signed, not the previous one until `markInstalled` runs.
+            let updated = try await importAndInstall(ipa, on: device, isUpdate: true,
+                                                     installedRelease: InstalledRelease(found))
             guard UpdateApply.applied(storedVersion: updated.version, expected: info.version) else {
                 return .failed("update not applied: stored \(updated.version ?? "nil") != \(info.version ?? "nil")")
             }
-            keepDownloadedIPA(from: ipa, appName: info.name, tag: found.tag)
+            keepDownloadedIPA(from: ipa, appName: info.name, tag: found.tag, recordID: record.id)
             return .installed(version: version)
         } catch {
             return .failed("install: \(error)")

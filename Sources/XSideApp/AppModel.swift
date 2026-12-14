@@ -1207,6 +1207,7 @@ final class AppModel {
     func importAndInstall(_ ipa: URL, on device: Device, options: InstallOptions? = nil,
                           inApp: InAppDraft? = nil, duoCompatibility: Bool? = nil, iCloudSignedOut: Bool? = nil,
                           tweaks: [TweakUse]? = nil, restore: RestoreRequest? = nil, isUpdate: Bool = false,
+                          installedRelease: InstalledRelease? = nil,
                           importedInto recordID: UUID? = nil,
                           imported: @MainActor (UUID) -> Void = { _ in },
                           progress: @escaping @MainActor @Sendable (JobStage) -> Void = { _ in },
@@ -1247,7 +1248,8 @@ final class AppModel {
         if jobs[key] == .preparing { jobs[key] = .waiting }
         progress(jobs[key] ?? .waiting) // never replaces a real step another holder already reported
         do {
-            try await run(key: key, device: device, isUpdate: isUpdate, inApp: inApp, duoCompatibility: duoCompatibility,
+            try await run(key: key, device: device, isUpdate: isUpdate, installedRelease: installedRelease,
+                          inApp: inApp, duoCompatibility: duoCompatibility,
                           iCloudSignedOut: iCloudSignedOut, tweaks: tweaks, restore: restore,
                           progress: progress, duoOutcome: duoOutcome)
         } catch {
@@ -2414,6 +2416,7 @@ final class AppModel {
 
     /// The caller must hold a claim on `key`. `refresh`: see `SideloadPipeline.install`.
     private func run(key: JobKey, device: Device, refresh: Bool = false, isUpdate: Bool = false,
+                     installedRelease: InstalledRelease? = nil,
                      automatic: Bool = false, inApp: InAppDraft? = nil, duoCompatibility: Bool? = nil,
                      iCloudSignedOut: Bool? = nil, tweaks: [TweakUse]? = nil, restore: RestoreRequest? = nil,
                      progress: @escaping @MainActor @Sendable (JobStage) -> Void = { _ in },
@@ -2454,7 +2457,7 @@ final class AppModel {
                     }
                 }, duoOutcome: { outcome in
                     await MainActor.run { duoOutcome(outcome) }
-                }, restore: restore, dataBackedUp: { backedUp.set($0) })
+                }, restore: restore, installedRelease: installedRelease, dataBackedUp: { backedUp.set($0) })
             }
         } catch {
             await reloadRecords()
@@ -3147,7 +3150,15 @@ final class AppModel {
 
     /// Copies a freshly downloaded `.ipa` into the person's chosen folder, when "Conserver les IPA
     /// téléchargés" is on. Best-effort: a failure is logged, never raised into the install/update flow.
-    nonisolated func keepDownloadedIPA(from file: URL, appName: String?, tag: String, folder overrideFolder: URL? = nil) {
+    /// Under « Conserver les IPA téléchargés »: true replaces the copy kept for the app's previous version
+    /// instead of keeping every version (Anthony: 14 updates left 14 IPAs). Off by default, so nobody's
+    /// kept files start disappearing without choosing it.
+    nonisolated static let keptIPAReplacesPreviousKey = "keptIPAReplacesPrevious"
+    /// The last copy kept for each app (record id → full path): « Remplacer » deletes exactly that file.
+    nonisolated static let keptIPAPathsKey = "keptIPAPaths"
+
+    nonisolated func keepDownloadedIPA(from file: URL, appName: String?, tag: String, folder overrideFolder: URL? = nil,
+                                       recordID: UUID? = nil) {
         let folder: URL
         if let overrideFolder { folder = overrideFolder }                       // a one-off folder (the install sheet)
         else if Self.keepDownloads, let f = Self.downloadsFolder { folder = f }   // the global setting
@@ -3166,6 +3177,22 @@ final class AppModel {
                 return
             }
             try fm.copyItem(at: file, to: dest)
+            // The global folder only (a one-off install-sheet copy is an explicit save), and only once the
+            // new copy is written, so a failed copy never costs the previous one.
+            if overrideFolder == nil, let recordID {
+                let defaults = UserDefaults.standard
+                var paths = defaults.dictionary(forKey: Self.keptIPAPathsKey) as? [String: String] ?? [:]
+                let key = recordID.uuidString
+                if let old = DownloadKeep.previousToRemove(tracked: paths[key], kept: dest.path, folder: folder.path,
+                                                           replace: defaults.bool(forKey: Self.keptIPAReplacesPreviousKey)),
+                   fm.fileExists(atPath: old) {
+                    do { try fm.removeItem(atPath: old) } catch {
+                        Log("updates").error("could not remove the previous kept ipa: \(error)")
+                    }
+                }
+                paths[key] = dest.path
+                defaults.set(paths, forKey: Self.keptIPAPathsKey)
+            }
         } catch {
             Log("updates").error("could not keep downloaded ipa: \(error)")
         }

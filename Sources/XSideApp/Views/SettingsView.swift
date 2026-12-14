@@ -248,6 +248,7 @@ private struct SettingsPage: View {
     @AppStorage(AppModel.updateCheckIntervalKey) private var updateCheckSeconds = UpdateSchedule.interval
     @AppStorage(AppModel.keepDownloadsKey) private var keepDownloads = false
     @AppStorage(AppModel.downloadsFolderKey) private var downloadsFolder = ""
+    @AppStorage(AppModel.keptIPAReplacesPreviousKey) private var replacePreviousIPA = false
     @AppStorage(BackgroundEngine.refreshDaysBeforeKey) private var refreshDaysBefore = 2
     @AppStorage(BackgroundEngine.pausedUntilKey) private var pausedUntil = 0.0
     @AppStorage(BackgroundEngine.acOnlyKey) private var acOnly = false
@@ -415,6 +416,13 @@ private struct SettingsPage: View {
                     }
                 } label: {
                     Text(L("settings.downloads.folder"))
+                }
+                Picker(selection: $replacePreviousIPA) {
+                    Text(L("settings.downloads.onUpdate.keep")).tag(false)
+                    Text(L("settings.downloads.onUpdate.replace")).tag(true)
+                } label: {
+                    Text(L("settings.downloads.onUpdate"))
+                    Text(L("settings.downloads.onUpdate.note"))
                 }
             }
         }

@@ -298,6 +298,7 @@ public actor SideloadPipeline {
                         progress: @escaping @Sendable (InstallStep) async -> Void = { _ in },
                         duoOutcome: @escaping @Sendable (DuoOutcome) async -> Void = { _ in },
                         restore: RestoreRequest? = nil,
+                        installedRelease: InstalledRelease? = nil,
                         dataBackedUp: @escaping @Sendable (Bool) async -> Void = { _ in }) async throws -> Installation {
         let previous = tails[device.id]?.task
         let token = UUID()
@@ -308,6 +309,7 @@ public actor SideloadPipeline {
                                           refresh: refresh, inApp: inApp, duo: duoCompatibility,
                                           iCloud: iCloudSignedOut, tweaks: tweaks, progress: progress,
                                           duoOutcome: duoOutcome, restore: restore,
+                                          installedRelease: installedRelease,
                                           dataBackedUp: dataBackedUp)
         }
         // The chain waits for the previous job too: one cancelled while queued ends at once, and a
@@ -395,11 +397,13 @@ public actor SideloadPipeline {
                         progress: @escaping @Sendable (InstallStep) async -> Void = { _ in },
                         duoOutcome: @escaping @Sendable (DuoOutcome) async -> Void = { _ in },
                         restore: RestoreRequest? = nil,
+                        installedRelease: InstalledRelease? = nil,
                         dataBackedUp: @escaping @Sendable (Bool) async -> Void = { _ in }) async throws -> Installation {
         try await install(recordID: recordID, device: device, environment: { env }, refresh: refresh, inApp: inApp,
                           duoCompatibility: duoCompatibility, iCloudSignedOut: iCloudSignedOut, tweaks: tweaks,
                           progress: progress,
-                          duoOutcome: duoOutcome, restore: restore, dataBackedUp: dataBackedUp)
+                          duoOutcome: duoOutcome, restore: restore, installedRelease: installedRelease,
+                          dataBackedUp: dataBackedUp)
     }
 
     /// Thrown inside the provisioning lock when `environment` fails, to tell it from a job failure.
@@ -433,6 +437,7 @@ public actor SideloadPipeline {
                                      progress: @escaping @Sendable (InstallStep) async -> Void,
                                      duoOutcome: @escaping @Sendable (DuoOutcome) async -> Void,
                                      restore: RestoreRequest?,
+                                     installedRelease: InstalledRelease?,
                                      dataBackedUp: @escaping @Sendable (Bool) async -> Void) async throws -> Installation {
         guard let record = await library.records().first(where: { $0.id == recordID }) else {
             throw XSideError.recordNotFound
@@ -445,7 +450,8 @@ public actor SideloadPipeline {
             let installation = try await perform(record: record, previous: previous, device: device,
                                                  environment: environment, refresh: refresh, inApp: draft, duo: duo,
                                                  iCloud: iCloud, tweaks: tweaks, progress: progress, duoOutcome: duoOutcome,
-                                                 restore: restore, dataBackedUp: dataBackedUp)
+                                                 restore: restore, installedRelease: installedRelease,
+                                                 dataBackedUp: dataBackedUp)
             await library.releaseTweaks(held, recordID: recordID)
             return installation
         } catch {
@@ -461,6 +467,7 @@ public actor SideloadPipeline {
                                      progress: @escaping @Sendable (InstallStep) async -> Void,
                                      duoOutcome: @escaping @Sendable (DuoOutcome) async -> Void,
                                      restore: RestoreRequest?,
+                                     installedRelease: InstalledRelease?,
                                      dataBackedUp: @escaping @Sendable (Bool) async -> Void) async throws -> Installation {
         let recordID = record.id
         let previousBundleID = previous.map { $0.signedBundleID ?? record.signedBundleID }
@@ -575,7 +582,7 @@ public actor SideloadPipeline {
                                      backupData: record.options.backupData != false,
                                      backupCaches: record.options.backupCaches != false,
                                      backupBeforeUpdate: record.options.backupBeforeUpdate ?? true,
-                                     backups: existingBackups, at: now())
+                                     backups: existingBackups, installedRelease: installedRelease, at: now())
             var options = record.options
             // Off for this device only (a crash's fix) wins over the app's choice.
             options.withoutXSideFeatures = previous?.withoutXSideFeaturesHere == true
@@ -697,8 +704,18 @@ public actor SideloadPipeline {
                                       // Kept until the next signing: a crash names them even once replaced.
                                       injectedTweaks: report.flatMap { $0.injected.isEmpty ? nil : $0.injected },
                                       tweakSupportImages: report.flatMap { $0.supportImages.isEmpty ? nil : $0.supportImages })
+            // An update's release is this device's baseline from the moment it's signed: recorded here,
+            // not only by `markInstalled` afterwards, so no check in between still offers it. nil (a
+            // refresh, a first install) leaves it to `keepingChannelState`, which keeps the current one.
+            var signedWithRelease = signed
+            if let installedRelease {
+                signedWithRelease.installedTag = installedRelease.tag
+                // Never nil here, or `keepingChannelState` would keep the previous release's name.
+                signedWithRelease.installedName = installedRelease.name ?? installedRelease.tag
+                signedWithRelease.installedTrigger = installedRelease.trigger
+            }
             // Choices the person changed while this job ran stay for the next signing.
-            let installation = try await library.recordSigning(signed, for: recordID, requireExisting: previous != nil,
+            let installation = try await library.recordSigning(signedWithRelease, for: recordID, requireExisting: previous != nil,
                                                                startedFrom: record.signingSnapshot(deviceID: device.id))
             Self.logger.notice("\(what): done, expires \(installation.expiresAt.formatted(.iso8601))")
             return installation
@@ -743,7 +760,8 @@ public actor SideloadPipeline {
     private nonisolated func signingFacts(recordID: UUID, deviceID: String, previous: Installation?,
                                           draft: InAppDraft?, appVersion: String?, updateSource: UpdateSource?,
                                           duo: Bool, iCloud: Bool, backupData: Bool, backupCaches: Bool,
-                                          backupBeforeUpdate: Bool, backups: [BackupSnapshot], at date: Date) -> InstallationFacts {
+                                          backupBeforeUpdate: Bool, backups: [BackupSnapshot],
+                                          installedRelease: InstalledRelease? = nil, at date: Date) -> InstallationFacts {
         var inApp = previous?.inApp ?? inAppDefaults(date)
         var macEdited = false
         if let draft {
@@ -787,9 +805,10 @@ public actor SideloadPipeline {
             appVersion: appVersion,
             lastRefreshOutcome: RefreshOutcome(at: date, succeeded: true),
             lastCheckIn: previous?.lastCheckIn, signedAt: date, updateSource: updateSource, backups: backups,
-            // The device's own baseline (set after a previous install/update), shown in the phone's
-            // Status instead of the source's shared value.
-            installedTag: previous?.installedTag, installedName: previous?.installedName)
+            // The device's own baseline, shown in the phone's Status instead of the source's shared
+            // value: the release this update installs, else the previous one (a refresh re-signs it).
+            installedTag: installedRelease?.tag ?? previous?.installedTag,
+            installedName: installedRelease.map { $0.name ?? $0.tag } ?? previous?.installedName)
         facts.macEdited = macEdited
         return facts
     }

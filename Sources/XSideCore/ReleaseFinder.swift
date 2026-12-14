@@ -13,6 +13,20 @@ public struct ReleaseAsset: Equatable, Sendable {
     }
 }
 
+/// The release an update installs, handed to the signing so the device's baseline and the phone's
+/// Status show it the moment the app is signed (not the previous release until `markInstalled` runs).
+public struct InstalledRelease: Equatable, Sendable {
+    public let tag: String
+    public let name: String?
+    public let trigger: String?
+
+    public init(tag: String, name: String?, trigger: String?) {
+        self.tag = tag; self.name = name; self.trigger = trigger
+    }
+
+    public init(_ found: FoundRelease) { self.init(tag: found.tag, name: found.name, trigger: found.trigger) }
+}
+
 public struct FoundRelease: Equatable, Sendable {
     public let tag: String
     public let isPrerelease: Bool

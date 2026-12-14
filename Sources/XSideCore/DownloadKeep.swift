@@ -37,6 +37,20 @@ public enum DownloadKeep {
         }
     }
 
+    /// « Remplacer la version précédente »: the earlier copy to delete once `kept` is written, or nil.
+    /// Only the file XSide itself kept last for this app (`tracked`, its full path), never the one just
+    /// written, and only when it sits directly in the folder chosen now: a copy left in an earlier folder
+    /// is the person's, and nothing is ever matched by name (a file of theirs could look the same).
+    public static func previousToRemove(tracked: String?, kept: String, folder: String, replace: Bool) -> String? {
+        guard replace, let tracked else { return nil }
+        let old = URL(fileURLWithPath: tracked).standardizedFileURL
+        let new = URL(fileURLWithPath: kept).standardizedFileURL
+        guard old.path != new.path else { return nil }
+        let dir = URL(fileURLWithPath: folder).standardizedFileURL
+        guard old.deletingLastPathComponent().path == dir.path else { return nil }
+        return old.path
+    }
+
     /// Replaces path-unsafe and control characters with a space, collapses runs of spaces, and trims.
     private static func sanitize(_ s: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.newlines).union(.controlCharacters)

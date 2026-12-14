@@ -1546,6 +1546,10 @@
 "settings.downloads.keep" = "Keep downloaded IPAs";
 "settings.downloads.keep.note" = "Copies every IPA XSide downloads (updates, installing the newest) into a folder of yours.";
 "settings.downloads.folder" = "Folder";
+"settings.downloads.onUpdate" = "New version of an app";
+"settings.downloads.onUpdate.note" = "Replace deletes the copy XSide kept for that app's previous version: only that one, and only in this folder. Without a folder, XSide keeps a single IPA per app anyway.";
+"settings.downloads.onUpdate.keep" = "Keep all";
+"settings.downloads.onUpdate.replace" = "Replace the previous one";
 "settings.downloads.choose" = "Choose…";
 "settings.downloads.none" = "No folder chosen";
 "update.interval.title" = "Check frequency";
