@@ -17,7 +17,7 @@ struct WhatsNewTests {
         #expect(WhatsNew.decide(current: "1.0.2", lastSeen: "1.0.1", setupDone: true, hasNotes: false) == .markSeen)
     }
 
-    // MARK: 1.2.0 notes (the items live in the app target: check the resources and the list)
+    // MARK: The notes (the items live in the app target: check the resources and the list)
 
     private static var repo: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -29,31 +29,25 @@ struct WhatsNewTests {
         return plist as? [String: String] ?? [:]
     }
 
-    @Test func whatsNew120ListsTweaks() throws {
+    /// The window shows only the running version's notes: one entry, the current version, and
+    /// every key it uses exists in both languages, without an em-dash.
+    @Test func whatsNewListsOnlyTheCurrentVersion() throws {
         let view = try String(contentsOf: Self.repo.appendingPathComponent("Sources/XSideApp/Views/WhatsNewView.swift"),
                               encoding: .utf8)
+        let plist = try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: Self.repo.appendingPathComponent("App/Info.plist")), format: nil) as? [String: Any]
+        let version = try #require(plist?["CFBundleShortVersionString"] as? String)
+        #expect(view.components(separatedBy: "ReleaseNotes(version: ").count == 2)
+        #expect(view.contains("ReleaseNotes(version: \"\(version)\""))
         let en = try Self.strings("en"), fr = try Self.strings("fr")
-        // One item per change, every one with a title and a text in both languages, and listed.
-        let names = ["tweaks", "tweakClasses", "tweakConvert", "tweakLimits", "tweakDeps", "tweakDownload",
-                     "tweakDownloads", "tweakCrash", "tweakLicences", "compat", "armv7", "request", "pending", "rowMenu",
-                     "duo", "icloud", "crash"]
-        for name in names {
-            for part in ["title", "text"] {
-                let key = "whatsNew.120.\(name).\(part)"
-                #expect(en[key]?.isEmpty == false, "\(key) missing in English")
-                #expect(fr[key]?.isEmpty == false, "\(key) missing in French")
+        let used = view.components(separatedBy: "L(\"whatsNew.").dropFirst().compactMap { $0.components(separatedBy: "\"").first }
+        #expect(used.count >= 4)
+        for key in used.map({ "whatsNew." + $0 }) {
+            for (lang, table) in [("en", en), ("fr", fr)] {
+                let value = table[key]
+                #expect(value?.isEmpty == false, "\(key) missing in \(lang)")
+                #expect(value?.contains("\u{2014}") != true, "\(key) has an em-dash in \(lang)")
             }
-            #expect(view.contains("L(\"whatsNew.120.\(name).title\")"), "\(name) isn't listed in the 1.2.0 notes")
-        }
-        // Said plainly: C function hooks fail on iOS, and a system tweak needs a jailbreak.
-        #expect(en["whatsNew.120.tweakLimits.text"]?.contains("C functions don't") == true)
-        #expect(fr["whatsNew.120.tweakLimits.text"]?.contains("fonctions C non") == true)
-        #expect(en["whatsNew.120.tweakClasses.text"]?.contains("jailbreak") == true)
-        // Every 1.2.0 key the list uses exists in both languages.
-        let used = view.components(separatedBy: "L(\"whatsNew.120.").dropFirst().compactMap { $0.components(separatedBy: "\"").first }
-        #expect(used.count >= names.count * 2)
-        for key in used {
-            #expect(en["whatsNew.120.\(key)"] != nil && fr["whatsNew.120.\(key)"] != nil, "\(key)")
         }
     }
 }

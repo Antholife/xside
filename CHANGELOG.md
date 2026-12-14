@@ -2,6 +2,28 @@
 
 All notable changes to XSide. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.2-beta] - 2026-12-14
+
+### Added
+
+- **Un parcours de bienvenue revu de bout en bout.** Les textes décrivent XSide tel qu'il est aujourd'hui (mises à jour d'apps, sauvegardes, module dans les apps, panneau), et le parcours reprend tous les réglages, avec les mêmes options que les Réglages, pré-remplies par défaut : quand rafraîchir (jours avant l'expiration, sur secteur, heures, apps supprimées, pause), l'installation (revoir les options, ouvrir l'app, page Confiance), XSide dans tes apps (niveau de messages, les quatre interrupteurs, langue, installer sans les fonctionnalités XSide), tes données (sauvegardes, avant une mise à jour, caches, versions gardées), les mises à jour de tes apps (fréquence, IPA conservés), les mises à jour de XSide (automatique, fréquence, installation, canal), les notifications de plantage et d'app retirée, le Wi-Fi des nouveaux appareils et le choix de l'Xcode quand il y en a plusieurs.
+- **IPA conservés : remplacer le précédent ou tout garder.** Quand « Conserver les IPA téléchargés » copie les IPA dans un dossier, un nouveau réglage choisit si la mise à jour d'une app remplace son IPA précédent ou les garde tous.
+- **Le récap d'installation montre la sauvegarde des données et la source de mise à jour** (dépôt GitHub suivi, « Me prévenir » ou « Installer auto »), choisies à l'étape Options mais absentes du récap.
+
+### Changed
+
+- **Panneau : les boutons Installer une app, Tout rafraîchir, Pause et Mes apps sont plus lisibles**, avec plus de contraste sur n'importe quel fond, et l'icône et le texte centrés dans la case.
+
+### Fixed
+
+- **Après une mise à jour d'app, XSide ne repropose plus la version qui vient d'être installée**, et le Statut affiche la bonne version : la release installée est enregistrée pour l'appareil au moment de la signature.
+- **Une sauvegarde ne se coupe plus en deux cycles** dans l'onglet Données (des horodatages à la fraction de seconde près les séparaient).
+- **Une sauvegarde n'échoue plus sur le cache système en lecture seule** d'une app ouverte : il n'est jamais copié, et chaque nouvelle tentative repart d'un dossier propre.
+
+### Security
+
+- **Les sauvegardes échouent en sécurité.** XSide vérifie chaque chemin listé par l'appareil avant de copier (octet par octet, sans suivre de lien), refuse toute copie qui sortirait du dossier de sauvegarde ou viserait un dossier déjà rempli, refuse les fichiers que le Mac confondrait (casse, accents), et ne fait plus de copie complète sans vérification quand l'appareil ne fournit pas la liste des fichiers : la sauvegarde échoue avec un message clair.
+
 ## [1.3.1-beta] - 2026-12-10
 
 ### Fixed
