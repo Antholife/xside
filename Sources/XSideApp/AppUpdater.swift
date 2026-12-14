@@ -133,7 +133,7 @@ extension AppModel {
             // The release goes with the signing: the device's baseline and the phone's Status show it
             // as soon as the app is signed, not the previous one until `markInstalled` runs.
             let updated = try await importAndInstall(ipa, on: device, isUpdate: true,
-                                                     installedRelease: InstalledRelease(found))
+                                                     installedRelease: InstalledRelease(found, expectedVersion: info.version))
             guard UpdateApply.applied(storedVersion: updated.version, expected: info.version) else {
                 return .failed("update not applied: stored \(updated.version ?? "nil") != \(info.version ?? "nil")")
             }

@@ -144,8 +144,15 @@ public struct AppDataContainer: Sendable {
     /// `.caseInsensitive` alone leaves some letters APFS folds (U+1C80…U+1C88, « ß »): upper- then
     /// lowercasing maps them first.
     static func macKey(_ name: String) -> String {
-        name.decomposedStringWithCanonicalMapping.uppercased().lowercased()
-            .folding(options: .caseInsensitive, locale: nil).decomposedStringWithCanonicalMapping
+        // Repeated until stable: « ẞ » lowercases to « ß », which uppercases to « SS ».
+        var key = name
+        for _ in 0..<4 {
+            let next = key.decomposedStringWithCanonicalMapping.lowercased().uppercased().lowercased()
+                .folding(options: .caseInsensitive, locale: nil).decomposedStringWithCanonicalMapping
+            if next.utf8.elementsEqual(key.utf8) { break }
+            key = next
+        }
+        return key
     }
 
     public static func macCollision(in paths: [String]) -> (String, String)? {

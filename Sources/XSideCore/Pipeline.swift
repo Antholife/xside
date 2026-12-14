@@ -470,6 +470,11 @@ public actor SideloadPipeline {
                                      installedRelease: InstalledRelease?,
                                      dataBackedUp: @escaping @Sendable (Bool) async -> Void) async throws -> Installation {
         let recordID = record.id
+        // The release this signing installs: the update's, if the stored IPA is still its version;
+        // else the stored IPA's own (another device's update replaced it) when this device isn't on it.
+        let updateApplies = installedRelease?.matches(version: record.version) == true
+        let installedRelease: InstalledRelease? = installedRelease != nil ? (updateApplies ? installedRelease : nil)
+            : record.ipaRelease.flatMap { $0.matches(version: record.version) && $0.tag != previous?.installedTag ? $0 : nil }
         let previousBundleID = previous.map { $0.signedBundleID ?? record.signedBundleID }
         let bundleID = refresh ? previousBundleID ?? record.signedBundleID : record.signedBundleID
 
@@ -715,8 +720,17 @@ public actor SideloadPipeline {
                 signedWithRelease.installedTrigger = installedRelease.trigger
             }
             // Choices the person changed while this job ran stay for the next signing.
-            let installation = try await library.recordSigning(signedWithRelease, for: recordID, requireExisting: previous != nil,
+            var installation = try await library.recordSigning(signedWithRelease, for: recordID, requireExisting: previous != nil,
                                                                startedFrom: record.signingSnapshot(deviceID: device.id))
+            if let installedRelease {
+                // A new release with no trigger known: the previous one's trigger would mislead the
+                // next check (`recordSigning` keeps a nil one).
+                if installedRelease.trigger == nil, previous?.installedTag != installedRelease.tag {
+                    try await library.clearInstalledTrigger(recordID: recordID, deviceID: device.id)
+                    installation.installedTrigger = nil
+                }
+                if updateApplies { try await library.setIPARelease(installedRelease, for: recordID, ifVersion: record.version) }
+            }
             Self.logger.notice("\(what): done, expires \(installation.expiresAt.formatted(.iso8601))")
             return installation
         } catch let unavailable as EnvironmentUnavailable {

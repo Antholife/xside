@@ -373,6 +373,63 @@ struct PipelineTests {
         #expect(facts.installedName == "YTKACE v1.2.1")
     }
 
+    private func onRelease(_ f: Fixture, _ tag: String, trigger: String = "t1") async throws {
+        var before = Installation(deviceID: "dev-1", installedAt: fixedNow, expiresAt: expiry.addingTimeInterval(-1))
+        before.installedTag = tag; before.installedName = "YTKACE " + tag; before.installedTrigger = trigger
+        try await f.library.upsert(before, for: f.record.id)
+    }
+
+    /// The stored IPA isn't the release the update expected (replaced meanwhile): the device keeps
+    /// its release, so the update is offered again.
+    @Test func update_notApplied_keepsThePreviousRelease() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        try await onRelease(f, "v1.0")
+        let result = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env,
+                                                    installedRelease: InstalledRelease(tag: "v2.0", name: nil, trigger: "t2",
+                                                                                       expectedVersion: "2.0"))
+        #expect(result.installedTag == "v1.0")
+        #expect(await f.library.records().first?.ipaRelease == nil)
+    }
+
+    /// The stored IPA remembers its release: another device's refresh installs it, and stamps it.
+    @Test func refresh_afterAnotherDeviceUpdated_stampsTheStoredRelease() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        try await onRelease(f, "v1.2.1")
+        let release = InstalledRelease(tag: "v1.2.2", name: "YTKACE v1.2.2", trigger: "t2", expectedVersion: "1.0")
+        try await f.library.setIPARelease(release, for: f.record.id, ifVersion: "1.0")
+        let result = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env, refresh: true)
+        #expect(result.installedTag == "v1.2.2")
+        #expect(result.installedTrigger == "t2")
+        let facts = try #require(await f.log.facts.last ?? nil)
+        #expect(facts.installedTag == "v1.2.2")
+    }
+
+    /// An applied update records its release on the stored IPA; a new import forgets it.
+    @Test func update_recordsTheReleaseOfTheStoredIPA() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        try await onRelease(f, "v1.2.1")
+        _ = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env,
+                                           installedRelease: InstalledRelease(tag: "v1.2.2", name: nil, trigger: "t2",
+                                                                              expectedVersion: "1.0"))
+        #expect(await f.library.records().first?.ipaRelease?.tag == "v1.2.2")
+        let src = f.tmp.appendingPathComponent("again.ipa")
+        try Data("x".utf8).write(to: src)
+        _ = try await f.library.importIPA(src, info: AppInfo(bundleID: "com.example.demo", name: "Demo", version: "1.1",
+                                                             executable: "Demo"), teamID: "TEAM123456")
+        #expect(await f.library.records().first?.ipaRelease == nil)
+    }
+
+    /// A new release with no trigger known (the install window): the old trigger isn't kept.
+    @Test func install_withANewReleaseAndNoTrigger_dropsTheOldTrigger() async throws {
+        let f = try await Fixture(); defer { f.cleanup() }
+        try await onRelease(f, "v1.0", trigger: "old")
+        let result = try await f.pipeline().install(recordID: f.record.id, device: device(), env: env,
+                                                    installedRelease: InstalledRelease(tag: "v2.0", name: nil, trigger: nil))
+        #expect(result.installedTag == "v2.0")
+        #expect(result.installedTrigger == nil)
+        #expect(await f.library.records().first?.installations.first?.installedTrigger == nil)
+    }
+
     private func seedInstallation(_ f: Fixture, options: InstallOptions? = nil) async throws {
         try await f.library.upsert(Installation(deviceID: "dev-1", installedAt: fixedNow,
                                                 expiresAt: expiry.addingTimeInterval(-1)), for: f.record.id)

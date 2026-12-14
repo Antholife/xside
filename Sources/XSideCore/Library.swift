@@ -326,6 +326,9 @@ public struct AppRecord: Codable, Identifiable, Equatable, Sendable {
     public var content: IPAContent?
     /// The GitHub repo this app is updated from. nil: none set (and in older state).
     public var updateSource: UpdateSource?
+    /// The release the stored .ipa came from (set by an applied update, cleared by a new import):
+    /// a device's later signing of it moves that device to this release too.
+    public var ipaRelease: InstalledRelease?
 
     public init(id: UUID, displayName: String, originalBundleID: String, signedBundleID: String,
                 ipaPath: String, options: InstallOptions, installations: [Installation], teamID: String,
@@ -368,6 +371,7 @@ public struct AppRecord: Codable, Identifiable, Equatable, Sendable {
         pendingTweakUses = try? c.decodeIfPresent([String: [TweakUse]].self, forKey: .pendingTweakUses)
         content = try? c.decodeIfPresent(IPAContent.self, forKey: .content)
         updateSource = try? c.decodeIfPresent(UpdateSource.self, forKey: .updateSource)
+        ipaRelease = try? c.decodeIfPresent(InstalledRelease.self, forKey: .ipaRelease)
     }
 
     private struct LossyTweak: Decodable {
@@ -609,6 +613,7 @@ public actor AppLibrary {
             items[index].legacy32 = info.hasLegacy32
             items[index].executable = info.executable
             items[index].content = info.content
+            items[index].ipaRelease = nil // a new file: its release is unknown until an update says it
             record = items[index]
         } else {
             record = AppRecord(id: id, displayName: info.name, originalBundleID: info.bundleID,
@@ -624,6 +629,25 @@ public actor AppLibrary {
         }
         do { try save() } catch { items = previous; throw error }
         return record
+    }
+
+    /// Records the release the stored .ipa came from, if it still holds `version` (not replaced since).
+    public func setIPARelease(_ release: InstalledRelease, for id: UUID, ifVersion version: String?) throws {
+        let index = try indexOf(id)
+        guard items[index].version == version, items[index].ipaRelease != release else { return }
+        let previous = items
+        items[index].ipaRelease = release
+        do { try save() } catch { items = previous; throw error }
+    }
+
+    /// Drops a device's release trigger (a new release whose trigger isn't known yet).
+    public func clearInstalledTrigger(recordID: UUID, deviceID: String) throws {
+        let index = try indexOf(recordID)
+        guard let i = items[index].installations.firstIndex(where: { $0.deviceID == deviceID }),
+              items[index].installations[i].installedTrigger != nil else { return }
+        let previous = items
+        items[index].installations[i].installedTrigger = nil
+        do { try save() } catch { items = previous; throw error }
     }
 
     /// Stores what was read of the app's kept .ipa (`IPAContentScanner`), for a record imported

@@ -147,7 +147,7 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
         let pairs: [(String, String)] = [("\u{1C80}", "\u{0432}"), ("\u{1C81}", "\u{0434}"), ("\u{1C82}", "\u{043E}"),
                                          ("\u{1C83}", "\u{0441}"), ("\u{1C84}", "\u{0442}"), ("\u{1C85}", "\u{0442}"),
                                          ("\u{1C86}", "\u{044A}"), ("\u{1C87}", "\u{0463}"), ("\u{1C88}", "\u{A64B}")]
-        for (a, b) in pairs {
+        for (a, b) in pairs + [("\u{1E9E}", "\u{DF}"), ("\u{1E9E}", "ss"), ("\u{DF}", "ss")] {
             #expect(AppDataContainer.macCollision(in: ["Documents/x/" + b, "Documents/x/" + a + "/evil.plist"]) != nil, "\(a)")
         }
     }

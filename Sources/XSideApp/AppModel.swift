@@ -2800,6 +2800,12 @@ final class AppModel {
                                        iCloudSignedOut: flow.runICloud.contains(deviceID),
                                        tweaks: flow.runTweaks[deviceID],
                                        restore: flow.runRestoreID.map { RestoreRequest(snapshotID: $0, clearContainer: false) },
+                                       // The confirmed release goes with the signing, so the phone's
+                                       // Status shows it from this install on.
+                                       installedRelease: flow.draft.updateInstalledTag.flatMap { tag in
+                                           tag.isEmpty ? nil : InstalledRelease(tag: tag, name: flow.draft.updateInstalledName,
+                                                                                trigger: nil, expectedVersion: flow.info?.version)
+                                       },
                                        importedInto: flow.importedRecordID,
                                        imported: { flow.importedRecordID = $0; self.persistUpdateSource(from: flow.draft, recordID: $0) },
                                        progress: { stage in

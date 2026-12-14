@@ -15,16 +15,26 @@ public struct ReleaseAsset: Equatable, Sendable {
 
 /// The release an update installs, handed to the signing so the device's baseline and the phone's
 /// Status show it the moment the app is signed (not the previous release until `markInstalled` runs).
-public struct InstalledRelease: Equatable, Sendable {
+public struct InstalledRelease: Codable, Equatable, Sendable {
     public let tag: String
     public let name: String?
     public let trigger: String?
+    /// The app version the release's IPA holds: the release is stamped only on a signing of that
+    /// version (the stored IPA may have been replaced meanwhile). nil: not checked.
+    public let expectedVersion: String?
 
-    public init(tag: String, name: String?, trigger: String?) {
-        self.tag = tag; self.name = name; self.trigger = trigger
+    public init(tag: String, name: String?, trigger: String?, expectedVersion: String? = nil) {
+        self.tag = tag; self.name = name; self.trigger = trigger; self.expectedVersion = expectedVersion
     }
 
-    public init(_ found: FoundRelease) { self.init(tag: found.tag, name: found.name, trigger: found.trigger) }
+    public init(_ found: FoundRelease, expectedVersion: String? = nil) {
+        self.init(tag: found.tag, name: found.name, trigger: found.trigger, expectedVersion: expectedVersion)
+    }
+
+    /// True when a signing of `version` installs this release.
+    public func matches(version: String?) -> Bool {
+        expectedVersion == nil || UpdateApply.applied(storedVersion: version, expected: expectedVersion)
+    }
 }
 
 public struct FoundRelease: Equatable, Sendable {
