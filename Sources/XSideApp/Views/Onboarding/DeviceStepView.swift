@@ -25,10 +25,14 @@ struct DeviceStepView: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(maxHeight: 132)
                 }
-                // As in Settings > Rafraîchissement: a newly paired device is also refreshed over Wi-Fi.
-                JourneyOptionRow(symbol: "wifi", title: L("settings.newDevicesWifi"), note: L("settings.newDevicesWifi.note")) {
+                // As in Settings > Rafraîchissement, and for the devices listed here too: at first
+                // launch they are as new as the next ones.
+                JourneyOptionRow(symbol: "wifi", title: L("settings.newDevicesWifi"), note: L("journey.device.wifi.note")) {
                     Toggle(L("settings.newDevicesWifi"),
-                           isOn: Binding(get: { model.devicePrefs.newDevicesWifi }, set: { model.setNewDevicesWifi($0) }))
+                           isOn: Binding(get: { model.devicePrefs.newDevicesWifi }, set: { on in
+                               model.setNewDevicesWifi(on)
+                               for device in model.devices { model.setWifiRefresh(on, for: device.id) }
+                           }))
                         .journeySwitch()
                 }
                 if let device = developerModeOff {

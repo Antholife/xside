@@ -294,7 +294,9 @@
 "journey.inApps.footer" = "For one app: Settings > My apps, or on the iPhone in its XSide Settings.";
 "journey.data.title" = "Your data";
 "journey.data.subtitle" = "XSide can back up your apps' data (progress, logins, settings) on your Mac, to put it back after a reinstall or on another device.";
-"journey.data.footer" = "Applies to the next installs. A full backup of all your apps: Settings > App data.";
+"journey.data.footer" = "The first three settings apply to the next installs. A full backup of all your apps: Settings > App data.";
+"journey.data.retention.note" = "For all your apps, from their next backup: older versions beyond it are deleted.";
+"journey.device.wifi.note" = "The devices shown here and the ones you plug in later are also refreshed over Wi-Fi, with no cable.";
 "journey.updates.title" = "Your apps' updates";
 "journey.updates.subtitle" = "At install, paste an app's GitHub link: XSide watches for its new versions, tells you or installs them by itself. It also checks each time you open the app.";
 "background.hint.title" = "XSide keeps running in the background";

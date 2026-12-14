@@ -294,7 +294,9 @@
 "journey.inApps.footer" = "Pour une app précise : Réglages > Mes apps, ou sur l'iPhone dans ses Réglages XSide.";
 "journey.data.title" = "Tes données";
 "journey.data.subtitle" = "XSide peut sauvegarder les données de tes apps (progression, connexions, réglages) sur ton Mac, pour les remettre après une réinstallation ou sur un autre appareil.";
-"journey.data.footer" = "Valable pour les prochaines installations. Sauvegarde complète de toutes tes apps : Réglages > Données des apps.";
+"journey.data.footer" = "Les trois premiers réglages valent pour les prochaines installations. Sauvegarde complète de toutes tes apps : Réglages > Données des apps.";
+"journey.data.retention.note" = "Pour toutes tes apps, dès leur prochaine sauvegarde : au-delà, les plus anciennes versions sont supprimées.";
+"journey.device.wifi.note" = "Les appareils affichés ici et ceux que tu brancheras ensuite se rafraîchissent aussi en Wi-Fi, sans câble.";
 "journey.updates.title" = "Mises à jour de tes apps";
 "journey.updates.subtitle" = "À l'installation, colle le lien GitHub d'une app : XSide surveille ses nouvelles versions, te prévient ou les installe seul. Il vérifie aussi à chaque ouverture de l'app.";
 "background.hint.title" = "XSide continue en arrière-plan";

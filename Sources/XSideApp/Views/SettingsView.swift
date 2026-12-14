@@ -391,7 +391,7 @@ private struct SettingsPage: View {
         Section {
             LabeledContent {
                 UpdateIntervalControl(
-                    seconds: Binding(get: { updateCheckSeconds <= 0 ? 0 : max(updateCheckSeconds, UpdateSchedule.minimumInterval) },
+                    seconds: Binding(get: { UpdateSchedule.global(stored: updateCheckSeconds) },
                                      set: { updateCheckSeconds = $0 ?? UpdateSchedule.interval }),
                     allowsNever: true)
                     .fixedSize()

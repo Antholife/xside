@@ -23,6 +23,14 @@ public struct UpdateSchedule: Sendable {
         (perApp ?? globalDefault) == atRefresh
     }
 
+    /// The global setting as stored (nil: never set): the default, « at refresh » as is, `<= 0`
+    /// never, anything else at least `minimumInterval`.
+    public static func global(stored: TimeInterval?) -> TimeInterval {
+        guard let stored else { return interval }
+        if stored == atRefresh { return atRefresh }
+        return stored <= 0 ? 0 : max(stored, minimumInterval)
+    }
+
     /// `nil` interval = the global default; `<= 0` = never (manual checks only). Anything positive is
     /// clamped up to `minimumInterval`.
     public static func effectiveInterval(_ perApp: TimeInterval?, default globalDefault: TimeInterval) -> TimeInterval {

@@ -190,7 +190,7 @@ struct DataStepView: View {
                     Toggle(L("settings.appData.caches"), isOn: $backupCaches).journeySwitch()
                 }
                 JourneyOptionRow(symbol: "clock.arrow.circlepath", title: L("settings.appData.retention"),
-                                 note: L("settings.appData.retention.note")) {
+                                 note: L("journey.data.retention.note")) {
                     Picker(L("settings.appData.retention"), selection: $retention) {
                         ForEach([1, 2, 3, 5, 10, 20], id: \.self) { n in
                             Text(L(n == 1 ? "settings.appData.retention.one" : "settings.appData.retention.many", n)).tag(n)
@@ -218,7 +218,7 @@ struct UpdatesStepView: View {
                 JourneyOptionRow(symbol: "clock.arrow.circlepath", title: L("settings.updateFrequency"),
                                  note: L("settings.updateFrequency.note")) {
                     UpdateIntervalControl(
-                        seconds: Binding(get: { updateCheckSeconds <= 0 ? 0 : max(updateCheckSeconds, UpdateSchedule.minimumInterval) },
+                        seconds: Binding(get: { UpdateSchedule.global(stored: updateCheckSeconds) },
                                          set: { updateCheckSeconds = $0 ?? UpdateSchedule.interval }),
                         allowsNever: true)
                         .fixedSize()

@@ -94,4 +94,15 @@ extension UpdateScheduleTests {
     func testFailureClockGoneBackIsDue() {
         XCTAssertTrue(UpdateSchedule.isDue(lastChecked: nil, lastFailure: t0.addingTimeInterval(60), now: t0))
     }
+
+    /// The stored global setting as read back: « at refresh » survives (it isn't « never »).
+    func testGlobalSettingKeepsAtRefresh() {
+        XCTAssertEqual(UpdateSchedule.global(stored: nil), UpdateSchedule.interval)
+        XCTAssertEqual(UpdateSchedule.global(stored: UpdateSchedule.atRefresh), UpdateSchedule.atRefresh)
+        XCTAssertTrue(UpdateSchedule.checksAtRefresh(nil, default: UpdateSchedule.global(stored: UpdateSchedule.atRefresh)))
+        XCTAssertEqual(UpdateSchedule.global(stored: 0), 0)
+        XCTAssertEqual(UpdateSchedule.global(stored: -1), 0)
+        XCTAssertEqual(UpdateSchedule.global(stored: 60), UpdateSchedule.minimumInterval)
+        XCTAssertEqual(UpdateSchedule.global(stored: 86_400), 86_400)
+    }
 }

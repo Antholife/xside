@@ -3210,10 +3210,9 @@ final class AppModel {
     }
 
     /// The global default update-check cadence in seconds; defaults to `UpdateSchedule.interval`.
-    /// `<= 0` means never (auto-checks off unless an app overrides it).
+    /// `<= 0` means never (auto-checks off unless an app overrides it); `atRefresh` stays as is.
     nonisolated static var updateCheckInterval: TimeInterval {
-        guard let v = UserDefaults.standard.object(forKey: updateCheckIntervalKey) as? Double else { return UpdateSchedule.interval }
-        return v <= 0 ? 0 : max(v, UpdateSchedule.minimumInterval)
+        UpdateSchedule.global(stored: UserDefaults.standard.object(forKey: updateCheckIntervalKey) as? Double)
     }
 
     nonisolated static func setting(_ key: String) -> Bool {

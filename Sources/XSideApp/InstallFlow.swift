@@ -386,8 +386,10 @@ struct OptionsDraft: Equatable {
     var withoutXSideFeatures: Bool?
     /// "Back the app's data up" (a new install starts from Settings > Données des apps' default).
     var backupData = AppModel.setting(AppModel.backupDefaultKey)
-    /// Not edited here (the fiche's choice); carried so a reinstall keeps it.
-    var backupCaches: Bool?
+    /// Not edited here (the fiche's choice); carried so a reinstall keeps it. A new install starts
+    /// from Settings > Données des apps' defaults.
+    var backupCaches: Bool? = AppModel.setting(AppModel.backupCachesDefaultKey)
+    var backupBeforeUpdate: Bool? = AppModel.setting(AppModel.backupBeforeUpdateDefaultKey)
     /// "Source de mise à jour" (optional): the GitHub link as typed, what to do when a release
     /// comes out, and the variant the person follows (set once the repo's files are known). The
     /// record's `updateSource` is built from these after the import (`AppModel.persistUpdateSource`).
@@ -422,6 +424,7 @@ struct OptionsDraft: Equatable {
         withoutXSideFeatures = o.withoutXSideFeatures
         backupData = o.backupData ?? true // nil: on, for an app installed before the option
         backupCaches = o.backupCaches
+        backupBeforeUpdate = o.backupBeforeUpdate
     }
 
     var options: InstallOptions {
@@ -433,7 +436,7 @@ struct OptionsDraft: Equatable {
                                iconPath: iconPath, fileSharing: fileSharing, iPadFullScreen: iPadFullScreen,
                                proMotion: proMotion, minimumOSVersion: clean(minOS), shareKeychain: shareKeychain,
                                withoutXSideFeatures: withoutXSideFeatures,
-                               backupData: backupData, backupCaches: backupCaches)
+                               backupData: backupData, backupCaches: backupCaches, backupBeforeUpdate: backupBeforeUpdate)
     }
 }
 
