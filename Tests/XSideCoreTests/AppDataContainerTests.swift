@@ -212,6 +212,21 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         #expect(!FileManager.default.fileExists(atPath: outside.appendingPathComponent("Sub/marker").path))
     }
 
+    /// A pull never lands in a folder another pull already filled: whatever is there (a link among it)
+    /// would be written through.
+    @Test func pull_refusesANonEmptyDestination() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-full-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), dest = root.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: dest.appendingPathComponent("earlier"))
+        defer { try? FileManager.default.removeItem(at: base) }
+        let runner = ContainerRunner()
+        await #expect(throws: XSideError.self) {
+            try await container(runner).pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library", to: dest, within: root)
+        }
+        #expect(runner.calls.isEmpty)
+    }
+
     /// A retry's cleanup only ever deletes inside the backup's own folder.
     @Test func resetDestination_refusesOutsideTheRoot() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-reset-\(UUID().uuidString)")

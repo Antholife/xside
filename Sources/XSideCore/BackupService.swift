@@ -79,6 +79,10 @@ public struct BackupService: DataBackingUp {
 
         let excluded = Self.excludedPrefixes(includeCaches: includeCaches)
         if let entries = try await container.listFiles(signedBundleID: signedBundleID, deviceID: deviceID) {
+            // Paths the Mac can't keep apart (case, Unicode normalization) are refused before any copy.
+            guard AppDataContainer.macCollision(in: entries.map(\.relativePath)) == nil else {
+                throw XSideError.unsafeBackupPaths
+            }
             // Copy whole clean directories in one devicectl call each, not file by file: an app with
             // hundreds of tiny files (YouTube's logs) is pulled in a handful of calls, not hundreds.
             let targets = Self.copyTargets(entries, excluded: excluded)

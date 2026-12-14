@@ -66,6 +66,35 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
         return out
     }
 
+    /// The Mac's disk ignores case and Unicode normalization, the device's doesn't: two paths distinct
+    /// there would land on one folder here, and a link copied by the first could carry the second's
+    /// files out of the backup. Such a listing is refused before anything is copied.
+    @Test func backUp_refusesPathsThatCollideOnTheMac() async throws {
+        // The fake device's tree is a [String: String], where Swift merges canonically equivalent keys,
+        // so it can only show the case pair; the Unicode-normalization pair is covered by macCollision's
+        // own test, on an array like the real listing.
+        for pair in [("Foo/a", "foo/b"), ("Library/Prefs/x", "library/prefs/y")] {
+            let runner = TreeRunner()
+            runner.tree[pair.0] = "1"
+            runner.tree[pair.1] = "2"
+            let (service, _, root) = make(runner)
+            defer { try? FileManager.default.removeItem(at: root) }
+            await #expect(throws: XSideError.self) {
+                _ = try await service.backUp(signedBundleID: "b", deviceID: "D", deviceName: "n", appVersion: nil,
+                                             includeCaches: true)
+            }
+            #expect(runner.pulled.isEmpty)
+        }
+    }
+
+    @Test func macCollision_onlyForPathsTheMacCannotTellApart() {
+        #expect(AppDataContainer.macCollision(in: ["Foo/a", "foo/b"]) != nil)
+        #expect(AppDataContainer.macCollision(in: ["caf\u{E9}", "cafe\u{301}"]) != nil)
+        #expect(AppDataContainer.macCollision(in: ["Documents/a", "Documents/b", "Library/a"]) == nil)
+        #expect(AppDataContainer.macCollision(in: ["caf\u{E9}", "cafe"]) == nil)       // é and e stay distinct
+        #expect(AppDataContainer.macCollision(in: ["Documents", "Documents/a"]) == nil) // the same folder twice
+    }
+
     @Test func backUp_excludesTmpAndCachesWhenOff() async throws {
         let runner = TreeRunner()
         runner.tree = ["Documents/f": "1", "tmp/x": "2", "Library/Caches/c": "3", "Library/Prefs/p": "4"]

@@ -30,6 +30,9 @@ public enum XSideError: Error, Equatable, Sendable {
     case invalidBundleID(String)
     /// A refresh found the app gone from the device (deleted there): XSide stopped managing it.
     case appRemovedFromDevice
+    /// A backup refused before copying anything: the app's data holds paths the Mac can't keep apart
+    /// (differing only by case or Unicode normalization), or a copy would leave the backup's folder.
+    case unsafeBackupPaths
 
     /// Case name without payload, used to deduplicate notifications.
     public var key: String {
@@ -55,6 +58,7 @@ public enum XSideError: Error, Equatable, Sendable {
         case .timedOut: "timedOut"
         case .invalidBundleID: "invalidBundleID"
         case .appRemovedFromDevice: "appRemovedFromDevice"
+        case .unsafeBackupPaths: "unsafeBackupPaths"
         }
     }
 }

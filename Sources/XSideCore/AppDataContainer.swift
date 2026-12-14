@@ -90,12 +90,16 @@ public struct AppDataContainer: Sendable {
             guard let root else { return }
             if attempt > 0 { try Self.resetDestination(dest, within: root, wasDirectory: wasDirectory) }
             guard Self.isInside(dest, root) else { throw Self.outsideBackup(dest) }
+            // Never into what another pull already filled: a link among it would be written through.
+            if attempt == 0, let type = (try? FileManager.default.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType {
+                let empty = type == .typeDirectory
+                    && ((try? FileManager.default.contentsOfDirectory(atPath: dest.path))?.isEmpty ?? false)
+                guard empty else { throw Self.outsideBackup(dest) }
+            }
         })
     }
 
-    private static func outsideBackup(_ dest: URL) -> XSideError {
-        XSideError.invalidIPA("Backup destination outside its folder: \(dest.lastPathComponent)")
-    }
+    private static func outsideBackup(_ dest: URL) -> XSideError { .unsafeBackupPaths }
 
     /// A container path from the device's listing that stays inside the backup's folder: relative,
     /// and no `.`, `..` or empty component (one trailing `/` is allowed). The listing is the device's
@@ -120,6 +124,27 @@ public struct AppDataContainer: Sendable {
     /// link, dangling or not, checked without following it (lstat): an earlier copy can leave a link in
     /// the backup folder, and writing through it would leave the folder. Components that don't exist
     /// yet (a file about to be pulled) end the check: nothing is there to be a link.
+    /// Two container paths (or folders on their way) that are distinct on the device but one and the
+    /// same on the Mac's disk, which ignores case and Unicode normalization: nil when there are none.
+    /// Such a pair would make one copy land in another's folder, through whatever link it holds.
+    /// Compared on bytes once folded, since Swift's `==` already treats « é » and « é » as equal.
+    public static func macCollision(in paths: [String]) -> (String, String)? {
+        var seen: [String: String] = [:]
+        for path in paths {
+            var prefix = ""
+            for component in path.split(separator: "/", omittingEmptySubsequences: true) {
+                prefix = prefix.isEmpty ? String(component) : prefix + "/" + component
+                let key = prefix.decomposedStringWithCanonicalMapping.folding(options: .caseInsensitive, locale: nil)
+                if let other = seen[key] {
+                    if !other.utf8.elementsEqual(prefix.utf8) { return (other, prefix) }
+                } else {
+                    seen[key] = prefix
+                }
+            }
+        }
+        return nil
+    }
+
     /// Works on the UTF-8 bytes the file system sees (a `/` inside a larger Character is still a
     /// separator on disk).
     static func isInside(_ url: URL, _ root: URL) -> Bool {

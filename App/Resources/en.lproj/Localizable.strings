@@ -121,6 +121,7 @@
 "error.deviceLocked" = "The device is locked. Unlock it and try again.";
 "error.developerModeDisabled" = "Developer Mode is off on this device. Turn it on in Settings > Privacy & Security > Developer Mode (the device restarts), then try again.";
 "error.appRemovedFromDevice" = "The app was deleted from this device: XSide stopped refreshing it there.";
+"error.unsafeBackupPaths" = "Backup not possible: this app's data holds file names your Mac can't keep apart (they differ only by case or accents). Nothing was copied.";
 "error.maxAppsReached" = "This device already has 3 apps installed with a free account. Delete one to continue.";
 "error.encryptedIPA" = "App Store IPAs are encrypted and can't be installed.";
 "error.invalidIPA" = "This file isn't a valid app. Choose an .ipa file.\nReason: %@";
