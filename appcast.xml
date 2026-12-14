@@ -5,6 +5,39 @@
     <link>https://github.com/Antholife/xside</link>
     <!-- items -->
     <item>
+      <title>XSide 1.3.2-beta</title>
+      <pubDate>Mon, 14 Dec 2026 16:56:29 +0100</pubDate>
+      <sparkle:version>670</sparkle:version>
+      <sparkle:shortVersionString>1.3.2</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Added</h3>
+<ul>
+<li><b>Un parcours de bienvenue revu de bout en bout.</b> Les textes décrivent XSide tel qu'il est aujourd'hui (mises à jour d'apps, sauvegardes, module dans les apps, panneau), et le parcours reprend tous les réglages, avec les mêmes options que les Réglages, pré-remplies par défaut : quand rafraîchir (jours avant l'expiration, sur secteur, heures, apps supprimées, pause), l'installation (revoir les options, ouvrir l'app, page Confiance), XSide dans tes apps (niveau de messages, les quatre interrupteurs, langue, installer sans les fonctionnalités XSide), tes données (sauvegardes, avant une mise à jour, caches, versions gardées), les mises à jour de tes apps (fréquence, IPA conservés), les mises à jour de XSide (automatique, fréquence, installation, canal), les notifications de plantage et d'app retirée, le Wi-Fi des nouveaux appareils et le choix de l'Xcode quand il y en a plusieurs.</li>
+<li><b>IPA conservés : remplacer le précédent ou tout garder.</b> Quand « Conserver les IPA téléchargés » copie les IPA dans un dossier, un nouveau réglage choisit si la mise à jour d'une app remplace son IPA précédent ou les garde tous.</li>
+<li><b>Le récap d'installation montre la sauvegarde des données et la source de mise à jour</b> (dépôt GitHub suivi, « Me prévenir » ou « Installer auto »), choisies à l'étape Options mais absentes du récap.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><b>Panneau : les boutons Installer une app, Tout rafraîchir, Pause et Mes apps sont plus lisibles</b>, avec plus de contraste sur n'importe quel fond, et l'icône et le texte centrés dans la case.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><b>Après une mise à jour d'app, XSide ne repropose plus la version qui vient d'être installée</b>, et le Statut affiche la bonne version : la release installée est enregistrée pour l'appareil au moment de la signature, seulement si c'est bien cette version qui a été signée. Un autre appareil qui reçoit ensuite cette version en se rafraîchissant passe lui aussi sur cette release, et une installation depuis la fenêtre d'installation affiche tout de suite la release choisie.</li>
+<li><b>Une sauvegarde qui échoue n'est plus silencieuse.</b> Si la sauvegarde demandée avant une désinstallation échoue, XSide demande avant de supprimer l'app et ses données. Une mise à jour automatique dont la sauvegarde de sécurité échoue attend ton accord au lieu de s'installer seule. La sauvegarde complète nomme les apps enregistrées sans leurs données, et une sauvegarde refusée affiche sa vraie raison au lieu de « vérifie la connexion ».</li>
+<li><b>Le parcours de bienvenue fait ce qu'il annonce</b> : « Au rafraîchissement » reste choisi (il s'affichait et agissait comme « Jamais »), les réglages Caches et Avant une mise à jour s'appliquent bien aux nouvelles installations, et « Wi-Fi pour les nouveaux appareils » vaut aussi pour les appareils affichés à cette étape.</li>
+<li><b>« Remplacer le précédent » ne supprime que l'IPA que XSide a gardé</b>, jamais un fichier que tu aurais enregistré depuis sous le même nom.</li>
+<li><b>Une sauvegarde ne se coupe plus en deux cycles</b> dans l'onglet Données (des horodatages à la fraction de seconde près les séparaient).</li>
+<li><b>Une sauvegarde n'échoue plus sur le cache système en lecture seule</b> d'une app ouverte : il n'est jamais copié (même s'il apparaît pendant la sauvegarde), les dossiers restent copiés d'un bloc quand il n'est pas là, et chaque nouvelle tentative repart d'un dossier propre.</li>
+</ul>
+<h3>Security</h3>
+<ul>
+<li><b>Les sauvegardes échouent en sécurité.</b> XSide vérifie chaque chemin listé par l'appareil avant de copier (octet par octet, sans suivre de lien), refuse toute copie qui sortirait du dossier de sauvegarde ou viserait un dossier déjà rempli, refuse les fichiers copiés que le Mac confondrait (casse, accents, y compris les lettres que le Mac assimile au-delà des majuscules), ne crée jamais de dossier à travers un lien, et ne fait plus de copie complète sans vérification quand l'appareil ne fournit pas la liste des fichiers : la sauvegarde échoue avec un message clair.</li>
+</ul>]]></description>
+      <sparkle:fullReleaseNotesLink>https://github.com/Antholife/xside/releases</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/Antholife/xside/releases/download/v1.3.2-beta/XSide-1.3.2-beta.zip" sparkle:edSignature="DpAGGGE7qbYPps5r6WfxErltKvDSSs/cGLsT+a0VdutSxOOWIx3DcCfO9HLCYgAP674VxvX2R30AGWbkbbnhDw==" length="19855740" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>XSide 1.3.1-beta</title>
       <pubDate>Thu, 10 Dec 2026 11:33:11 +0100</pubDate>
       <sparkle:version>651</sparkle:version>
