@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import XSideCore
 
@@ -87,5 +88,34 @@ import Testing
         // Nor one in a subfolder of it.
         #expect(DownloadKeep.previousToRemove(tracked: "/K/sub/YouTube_1.2.1.ipa", kept: "/K/YouTube_1.2.2.ipa",
                                               folder: "/K", replace: true) == nil)
+    }
+
+    /// « Replace the previous one » deletes only the very file XSide kept: a file the person put at
+    /// the same path since (new identity), a folder or a link is left alone.
+    @Test func keptFile_onlyTheSameRegularFile() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("dk-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("YouTube_19.30.ipa").path
+        try Data("kept".utf8).write(to: URL(fileURLWithPath: path))
+        let kept = try #require(DownloadKeep.KeptFile(identifying: path))
+        #expect(kept.isStillThere())
+        // Deleted, then the person saved another file under the same name.
+        try fm.removeItem(atPath: path)
+        try Data("mine".utf8).write(to: URL(fileURLWithPath: path))
+        #expect(!kept.isStillThere())
+        // A folder there now.
+        try fm.removeItem(atPath: path)
+        try fm.createDirectory(atPath: path, withIntermediateDirectories: false)
+        #expect(!kept.isStillThere())
+        // A link to the very file kept is not the file.
+        try fm.removeItem(atPath: path)
+        let real = dir.appendingPathComponent("real.ipa").path
+        try Data("kept".utf8).write(to: URL(fileURLWithPath: real))
+        let realKept = try #require(DownloadKeep.KeptFile(identifying: real))
+        try fm.createSymbolicLink(atPath: path, withDestinationPath: real)
+        #expect(DownloadKeep.KeptFile(identifying: path) == nil)
+        #expect(realKept.isStillThere())
     }
 }

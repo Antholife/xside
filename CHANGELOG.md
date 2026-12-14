@@ -16,13 +16,16 @@ All notable changes to XSide. The format follows [Keep a Changelog](https://keep
 
 ### Fixed
 
-- **Après une mise à jour d'app, XSide ne repropose plus la version qui vient d'être installée**, et le Statut affiche la bonne version : la release installée est enregistrée pour l'appareil au moment de la signature.
+- **Après une mise à jour d'app, XSide ne repropose plus la version qui vient d'être installée**, et le Statut affiche la bonne version : la release installée est enregistrée pour l'appareil au moment de la signature, seulement si c'est bien cette version qui a été signée. Un autre appareil qui reçoit ensuite cette version en se rafraîchissant passe lui aussi sur cette release, et une installation depuis la fenêtre d'installation affiche tout de suite la release choisie.
+- **Une sauvegarde qui échoue n'est plus silencieuse.** Si la sauvegarde demandée avant une désinstallation échoue, XSide demande avant de supprimer l'app et ses données. Une mise à jour automatique dont la sauvegarde de sécurité échoue attend ton accord au lieu de s'installer seule. La sauvegarde complète nomme les apps enregistrées sans leurs données, et une sauvegarde refusée affiche sa vraie raison au lieu de « vérifie la connexion ».
+- **Le parcours de bienvenue fait ce qu'il annonce** : « Au rafraîchissement » reste choisi (il s'affichait et agissait comme « Jamais »), les réglages Caches et Avant une mise à jour s'appliquent bien aux nouvelles installations, et « Wi-Fi pour les nouveaux appareils » vaut aussi pour les appareils affichés à cette étape.
+- **« Remplacer le précédent » ne supprime que l'IPA que XSide a gardé**, jamais un fichier que tu aurais enregistré depuis sous le même nom.
 - **Une sauvegarde ne se coupe plus en deux cycles** dans l'onglet Données (des horodatages à la fraction de seconde près les séparaient).
-- **Une sauvegarde n'échoue plus sur le cache système en lecture seule** d'une app ouverte : il n'est jamais copié, et chaque nouvelle tentative repart d'un dossier propre.
+- **Une sauvegarde n'échoue plus sur le cache système en lecture seule** d'une app ouverte : il n'est jamais copié (même s'il apparaît pendant la sauvegarde), les dossiers restent copiés d'un bloc quand il n'est pas là, et chaque nouvelle tentative repart d'un dossier propre.
 
 ### Security
 
-- **Les sauvegardes échouent en sécurité.** XSide vérifie chaque chemin listé par l'appareil avant de copier (octet par octet, sans suivre de lien), refuse toute copie qui sortirait du dossier de sauvegarde ou viserait un dossier déjà rempli, refuse les fichiers que le Mac confondrait (casse, accents), et ne fait plus de copie complète sans vérification quand l'appareil ne fournit pas la liste des fichiers : la sauvegarde échoue avec un message clair.
+- **Les sauvegardes échouent en sécurité.** XSide vérifie chaque chemin listé par l'appareil avant de copier (octet par octet, sans suivre de lien), refuse toute copie qui sortirait du dossier de sauvegarde ou viserait un dossier déjà rempli, refuse les fichiers copiés que le Mac confondrait (casse, accents, y compris les lettres que le Mac assimile au-delà des majuscules), ne crée jamais de dossier à travers un lien, et ne fait plus de copie complète sans vérification quand l'appareil ne fournit pas la liste des fichiers : la sauvegarde échoue avec un message clair.
 
 ## [1.3.1-beta] - 2026-12-10
 

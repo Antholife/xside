@@ -3161,7 +3161,7 @@ final class AppModel {
     /// kept files start disappearing without choosing it.
     nonisolated static let keptIPAReplacesPreviousKey = "keptIPAReplacesPrevious"
     /// The last copy kept for each app (record id → full path): « Remplacer » deletes exactly that file.
-    nonisolated static let keptIPAPathsKey = "keptIPAPaths"
+    nonisolated static let keptIPAFilesKey = "keptIPAFiles"
 
     nonisolated func keepDownloadedIPA(from file: URL, appName: String?, tag: String, folder overrideFolder: URL? = nil,
                                        recordID: UUID? = nil) {
@@ -3187,17 +3187,21 @@ final class AppModel {
             // new copy is written, so a failed copy never costs the previous one.
             if overrideFolder == nil, let recordID {
                 let defaults = UserDefaults.standard
-                var paths = defaults.dictionary(forKey: Self.keptIPAPathsKey) as? [String: String] ?? [:]
+                var kept = (defaults.data(forKey: Self.keptIPAFilesKey))
+                    .flatMap { try? JSONDecoder().decode([String: DownloadKeep.KeptFile].self, from: $0) } ?? [:]
                 let key = recordID.uuidString
-                if let old = DownloadKeep.previousToRemove(tracked: paths[key], kept: dest.path, folder: folder.path,
+                // Only the very file XSide kept (same inode and size, still a regular file): one the
+                // person saved under the same name since is theirs.
+                if let tracked = kept[key],
+                   let old = DownloadKeep.previousToRemove(tracked: tracked.path, kept: dest.path, folder: folder.path,
                                                            replace: defaults.bool(forKey: Self.keptIPAReplacesPreviousKey)),
-                   fm.fileExists(atPath: old) {
+                   tracked.isStillThere() {
                     do { try fm.removeItem(atPath: old) } catch {
                         Log("updates").error("could not remove the previous kept ipa: \(error)")
                     }
                 }
-                paths[key] = dest.path
-                defaults.set(paths, forKey: Self.keptIPAPathsKey)
+                kept[key] = DownloadKeep.KeptFile(identifying: dest.path)
+                if let data = try? JSONEncoder().encode(kept) { defaults.set(data, forKey: Self.keptIPAFilesKey) }
             }
         } catch {
             Log("updates").error("could not keep downloaded ipa: \(error)")

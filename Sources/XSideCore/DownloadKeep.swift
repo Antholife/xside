@@ -51,6 +51,28 @@ public enum DownloadKeep {
         return old.path
     }
 
+    /// A copy XSide kept, by identity: its path, and the regular file found there when it was written
+    /// (inode and size). « Replace the previous one » removes it only while that very file is there.
+    public struct KeptFile: Codable, Equatable, Sendable {
+        public let path: String
+        public let inode: UInt64
+        public let size: Int64
+
+        /// The regular file at `path` now (a link, a folder or nothing: nil).
+        public init?(identifying path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+            self.path = path
+            inode = UInt64(info.st_ino)
+            size = Int64(info.st_size)
+        }
+
+        /// The same file is still at `path`: not replaced, not turned into a folder or a link.
+        public func isStillThere() -> Bool {
+            KeptFile(identifying: path) == self
+        }
+    }
+
     /// Replaces path-unsafe and control characters with a space, collapses runs of spaces, and trims.
     private static func sanitize(_ s: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.newlines).union(.controlCharacters)
