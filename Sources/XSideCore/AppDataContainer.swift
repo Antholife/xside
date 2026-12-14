@@ -67,7 +67,11 @@ public struct AppDataContainer: Sendable {
         let plain = ISO8601DateFormatter()
         var entries: [ContainerEntry] = []
         for item in files {
-            guard let f = item as? [String: Any], let path = f["relativePath"] as? String else { continue }
+            // An entry that can't be read refuses the listing too: it could be anything a folder copied
+            // whole brings along. Only the container root itself is skipped.
+            guard let f = item as? [String: Any], let path = f["relativePath"] as? String else {
+                throw XSideError.unsafeBackupPaths
+            }
             if path.isEmpty || path == "." { continue }
             guard Self.isSafeRelativePath(path) else { throw XSideError.unsafeBackupPaths }
             let isDirectory = (f["resources"] as? [String: Any])?["isDirectory"] as? Bool == true

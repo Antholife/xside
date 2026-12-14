@@ -112,6 +112,21 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         }
     }
 
+    /// An entry that can't be read (no `relativePath`) refuses the listing too: it could be anything a
+    /// folder copied whole brings along.
+    @Test func listFiles_refusesAnUnreadableEntry() async throws {
+        let runner = ContainerRunner()
+        let files: [Any] = [["relativePath": "Documents/a", "resources": ["isDirectory": false], "metadata": [:]],
+                            ["resources": ["isDirectory": false], "metadata": [:]],
+                            "not an entry"]
+        for bad in files.dropFirst() {
+            runner.listing = try JSONSerialization.data(withJSONObject: ["result": ["files": [files[0], bad]]])
+            await #expect(throws: XSideError.unsafeBackupPaths) {
+                _ = try await container(runner).listFiles(signedBundleID: "b", deviceID: "D1")
+            }
+        }
+    }
+
     @Test func listFiles_skipsTheContainerRootEntry() async throws {
         let runner = ContainerRunner()
         let files: [[String: Any]] = ["", ".", "Documents/a"].map {
