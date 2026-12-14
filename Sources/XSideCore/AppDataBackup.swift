@@ -298,12 +298,20 @@ public struct BackupSession: Equatable, Sendable {
     /// True for the group with the most recent install date.
     public let isCurrent: Bool
 
-    /// Groups by install event (exact `cycleStartedAt`), newest install first; undated snapshots form the last group.
+    /// Groups by install event (`cycleStartedAt` to the whole second), newest install first; undated
+    /// snapshots form the last group. To the second because the cycle's first snapshot is taken in the
+    /// install's own run, with its sub-second part, while later ones read it back from the saved
+    /// installation (ISO 8601, whole seconds): the same install must not split into two sessions.
     public static func group(_ snaps: [BackupSnapshot], calendar: Calendar = .current) -> [BackupSession] {
         var dated: [Date: [BackupSnapshot]] = [:]
         var undated: [BackupSnapshot] = []
         for s in snaps {
-            if let d = s.cycleStartedAt { dated[d, default: []].append(s) } else { undated.append(s) }
+            if let d = s.cycleStartedAt {
+                let second = Date(timeIntervalSinceReferenceDate: d.timeIntervalSinceReferenceDate.rounded(.down))
+                dated[second, default: []].append(s)
+            } else {
+                undated.append(s)
+            }
         }
         let days = dated.keys.sorted(by: >)
         var out = days.enumerated().map { i, day in

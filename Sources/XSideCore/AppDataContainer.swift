@@ -25,8 +25,10 @@ public struct AppDataContainer: Sendable {
     /// before the retry, which reads the now-stable container. Tests pass `.zero`.
     private let copyRetryDelay: Duration
 
-    /// Left out of a backup: the app's temporary files.
-    static let excludedPrefixes = ["tmp/"]
+    /// Left out of a backup, always: the app's temporary files, and iOS's dyld closure cache (rebuilt by
+    /// the system, never the person's data, and written read-only, which broke a copy retry into a
+    /// destination already holding it: « Permission denied »).
+    static let excludedPrefixes = ["tmp/", "Library/Caches/com.apple.dyld/"]
     static let cachesPrefix = "Library/Caches/"
     /// A copy is tried this many times total before giving up (one try plus retries).
     static let copyAttempts = 3
@@ -74,7 +76,31 @@ public struct AppDataContainer: Sendable {
     public func pull(signedBundleID: String, deviceID: String, relativePath: String, to dest: URL) async throws {
         try await copy(["devicectl", "device", "copy", "from", "--device", deviceID,
                         "--domain-type", "appDataContainer", "--domain-identifier", signedBundleID,
-                        "--source", relativePath, "--destination", dest.path])
+                        "--source", relativePath, "--destination", dest.path],
+                       beforeRetry: { try Self.resetDestination(dest) })
+    }
+
+    /// Empties a pull's destination before a retry: what the interrupted attempt left there (some of it
+    /// read-only) must not make the next one fail with « Permission denied ». A directory is recreated
+    /// empty, since devicectl copies into an existing one; a file is just removed.
+    static func resetDestination(_ dest: URL) throws {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: dest.path, isDirectory: &isDirectory) else { return }
+        makeWritable(dest)
+        try fm.removeItem(at: dest)
+        if isDirectory.boolValue { try fm.createDirectory(at: dest, withIntermediateDirectories: true) }
+    }
+
+    /// Adds the owner's write permission across a tree, so a read-only directory left by a copy doesn't
+    /// stop what's inside it from being removed.
+    private static func makeWritable(_ url: URL) {
+        let fm = FileManager.default
+        let inside = (fm.enumerator(atPath: url.path)?.allObjects as? [String] ?? []).map { url.appendingPathComponent($0).path }
+        for path in [url.path] + inside {
+            guard let mode = (try? fm.attributesOfItem(atPath: path))?[.posixPermissions] as? NSNumber else { continue }
+            try? fm.setAttributes([.posixPermissions: mode.intValue | 0o200], ofItemAtPath: path)
+        }
     }
 
     /// Copies `src` from the Mac to `relativePath` of the container.
@@ -125,16 +151,16 @@ public struct AppDataContainer: Sendable {
     /// Runs a `devicectl copy`, retrying a failed one a few times (force-quitting the app mid-backup
     /// interrupts the running copy, but the container is still readable once the app is dead, so the
     /// retry finishes — killing the app must not cut the operation). A cancelled copy is never
-    /// retried. Re-running is safe because `devicectl copy` merges/overwrites into the destination
-    /// directory (the same reason the backup copies whole dirs into existing ones), so a partial
-    /// transfer left by the interrupted attempt is simply overwritten by the retry.
-    private func copy(_ arguments: [String]) async throws {
+    /// retried. `beforeRetry` runs before each retry: a pull empties its destination there, since
+    /// devicectl cannot overwrite a read-only file the interrupted attempt left behind.
+    private func copy(_ arguments: [String], beforeRetry: (() throws -> Void)? = nil) async throws {
         var lastError: Error = XSideError.commandFailed(tool: "devicectl", status: 1)
         for attempt in 0..<Self.copyAttempts {
             if attempt > 0 {
                 try Task.checkCancellation() // a cancelled backup/restore doesn't retry
                 if copyRetryDelay > .zero { try? await Task.sleep(for: copyRetryDelay) }
                 try Task.checkCancellation()
+                try beforeRetry?()
             }
             do {
                 let result = try await runner.run("/usr/bin/xcrun", arguments, cwd: nil, timeout: CommandTimeout.deviceInstall)

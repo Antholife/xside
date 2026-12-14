@@ -29,6 +29,22 @@ import Foundation
         ])
     }
 
+    /// iOS's dyld closure cache is rebuilt by the system and is no data of the person's: never backed
+    /// up, even with caches included. It is also written read-only, so a copy retry into a destination
+    /// already holding it failed with « Permission denied » (YouTube's pre-update backup, 2026-12-14).
+    @Test func dyldCacheIsNeverBackedUpEvenWithCaches() {
+        let entries = [
+            file("Library/Caches/com.apple.dyld/YouTube.dyld4", 50),
+            file("Library/Caches/com.google.ios.youtube/feed.db", 9),
+            file("Library/Preferences/p", 3),
+        ]
+        let targets = BackupService.copyTargets(entries, excluded: BackupService.excludedPrefixes(includeCaches: true))
+        #expect(!targets.contains { $0.path.hasPrefix("Library/Caches/com.apple.dyld") })
+        #expect(!targets.contains { $0.path == "Library/" || $0.path == "Library/Caches/" })
+        #expect(targets.contains { $0.path == "Library/Caches/com.google.ios.youtube/" })
+        #expect(targets.contains { $0.path == "Library/Preferences/" })
+    }
+
     @Test func wholeRootWhenNothingExcludedWithin() {
         // includeCaches on, no tmp in the tree: the root itself has no excluded subtree, one copy.
         let entries = [file("Documents/a", 1), file("Library/Caches/c", 2)]

@@ -41,7 +41,49 @@ private final class ContainerRunner: CommandRunning, @unchecked Sendable {
     }
 }
 
+/// First copy: leaves a read-only file in the destination (as an interrupted devicectl copy did with
+/// iOS's dyld cache), then fails. Second copy: records what it finds there, then succeeds.
+private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
+    var attempts = 0
+    var sawLeftover: Bool?
+    var destExisted: Bool?
+
+    func run(_ executable: String, _ arguments: [String], cwd: URL?, timeout: Duration) async throws -> CommandResult {
+        guard arguments.starts(with: ["devicectl", "device", "copy", "from"]),
+              let i = arguments.firstIndex(of: "--destination") else { return CommandResult(status: 0, stdout: Data(), stderr: "") }
+        let dest = URL(fileURLWithPath: arguments[i + 1])
+        let leftover = dest.appendingPathComponent("Caches/YouTube.dyld4")
+        attempts += 1
+        if attempts == 1 {
+            try FileManager.default.createDirectory(at: leftover.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: leftover)
+            try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: leftover.path)
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: leftover.deletingLastPathComponent().path)
+            return CommandResult(status: 1, stdout: Data(), stderr: "ERROR: interrupted")
+        }
+        sawLeftover = FileManager.default.fileExists(atPath: leftover.path)
+        destExisted = FileManager.default.fileExists(atPath: dest.path)
+        return CommandResult(status: 0, stdout: Data(), stderr: "")
+    }
+}
+
 @Suite struct AppDataContainerTests {
+    /// A retried pull starts from an empty destination: what the interrupted attempt left there (some
+    /// of it read-only) made every retry fail with « Permission denied » (YouTube, 2026-12-14). The
+    /// directory itself is kept: devicectl copies into an existing one.
+    @Test func pull_retryStartsFromACleanDestination() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("xs-leftover-\(UUID().uuidString)")
+        let dest = root.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let runner = LeftoverRunner()
+        try await AppDataContainer(runner: runner, copyRetryDelay: .zero)
+            .pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library", to: dest)
+        #expect(runner.attempts == 2)
+        #expect(runner.sawLeftover == false)
+        #expect(runner.destExisted == true)
+    }
+
     private func container(_ runner: ContainerRunner) -> AppDataContainer {
         AppDataContainer(runner: runner, copyRetryDelay: .zero) // no sleeping in tests
     }

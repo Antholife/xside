@@ -173,6 +173,23 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
         #expect(groups[1].snapshots.count == 3)
     }
 
+    /// The first snapshot of a cycle is taken in the same run as the install, with the install time's
+    /// sub-second part; once the installation is saved (ISO 8601, whole seconds) and reloaded, later
+    /// snapshots carry the truncated time. Same install: one session, not two (Anthony: « cycle
+    /// actuel : installé le 23 nov » held only that day's backup, and the 10 déc one sat in another
+    /// group under the same install date).
+    @Test func subSecondDifferencesInTheInstallTimeAreOneSession() {
+        let groups = BackupSession.group([
+            snap("nov23", created: 817_142_702, installed: 817_142_600.558085),
+            snap("nov30", created: 817_717_797, installed: 817_142_600),
+            snap("dec10", created: 818_590_367, installed: 817_142_600),
+        ], calendar: Calendar(identifier: .gregorian))
+        #expect(groups.count == 1)
+        #expect(groups[0].isCurrent)
+        #expect(groups[0].snapshots.map(\.id) == ["dec10", "nov30", "nov23"])
+        #expect(groups[0].cycleStartedAt == Date(timeIntervalSince1970: 817_142_600))
+    }
+
     @Test func twoInstallsOnTheSameDayAreTwoSessions() {
         let day = 86_400.0
         let groups = BackupSession.group([
