@@ -51,26 +51,33 @@ public struct AppDataContainer: Sendable {
                                            "--json-output", listFile.path],
                                           cwd: nil, timeout: CommandTimeout.deviceQuery)
         guard result.status == 0, let data = try? Data(contentsOf: listFile) else { return nil }
-        return Self.parse(data)
+        return try Self.parse(data)
     }
 
-    static func parse(_ json: Data) -> [ContainerEntry]? {
+    /// nil: not a listing (the signal it is unavailable). Throws `unsafeBackupPaths` for a listing with
+    /// any path that could leave the backup's folder: refusing beats dropping it, since a folder
+    /// copied whole would still bring it along, unchecked. The container root itself ("" or ".") is
+    /// skipped, being no path to copy.
+    static func parse(_ json: Data) throws -> [ContainerEntry]? {
         guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let result = root["result"] as? [String: Any],
               let files = result["files"] as? [Any] else { return nil }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let plain = ISO8601DateFormatter()
-        return files.compactMap { item in
-            guard let f = item as? [String: Any], let path = f["relativePath"] as? String,
-                  Self.isSafeRelativePath(path) else { return nil }
+        var entries: [ContainerEntry] = []
+        for item in files {
+            guard let f = item as? [String: Any], let path = f["relativePath"] as? String else { continue }
+            if path.isEmpty || path == "." { continue }
+            guard Self.isSafeRelativePath(path) else { throw XSideError.unsafeBackupPaths }
             let isDirectory = (f["resources"] as? [String: Any])?["isDirectory"] as? Bool == true
             let metadata = f["metadata"] as? [String: Any] ?? [:]
             let dateText = metadata["lastModDate"] as? String
-            return ContainerEntry(relativePath: path, isDirectory: isDirectory,
-                                  size: (metadata["size"] as? NSNumber).map { $0.intValue },
-                                  modified: dateText.flatMap { iso.date(from: $0) ?? plain.date(from: $0) })
+            entries.append(ContainerEntry(relativePath: path, isDirectory: isDirectory,
+                                          size: (metadata["size"] as? NSNumber).map { $0.intValue },
+                                          modified: dateText.flatMap { iso.date(from: $0) ?? plain.date(from: $0) }))
         }
+        return entries
     }
 
     /// Copies `relativePath` of the container to `dest` on the Mac.

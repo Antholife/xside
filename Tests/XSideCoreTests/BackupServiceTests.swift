@@ -54,7 +54,7 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
     private func make(_ runner: TreeRunner) -> (BackupService, AppDataBackup, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bs-\(UUID().uuidString)")
         let store = AppDataBackup(root: root)
-        return (BackupService(store: store, container: AppDataContainer(runner: runner)), store, root)
+        return (BackupService(store: store, container: AppDataContainer(runner: runner), listingRetryDelay: .zero), store, root)
     }
 
     private func files(_ dir: URL) -> Set<String> {
@@ -132,16 +132,19 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
         #expect(all.count == 1)
     }
 
-    @Test func backUp_fullPullWhenListingNil() async throws {
+    /// No listing, no backup: the listing is what every copy is checked against, so the old « copy
+    /// everything unchecked » fallback is gone. Asked twice (the device may have blinked), then refused.
+    @Test func backUp_refusesWhenTheListingStaysUnavailable() async throws {
         let runner = TreeRunner()
         runner.listable = false
-        runner.tree = ["Documents/f": "1", "tmp/x": "2", "Library/Caches/c": "3"]
-        let (service, store, root) = make(runner)
+        runner.tree = ["Documents/f": "1"]
+        let (service, _, root) = make(runner)
         defer { try? FileManager.default.removeItem(at: root) }
-        let s = try #require(try await service.backUp(signedBundleID: "b.T", deviceID: "D", deviceName: "n", appVersion: nil, includeCaches: false))
-        #expect(runner.pulled == ["/"])
-        let sDir = await store.snapshotDir(s)
-        #expect(files(sDir) == ["Documents/f"])
+        await #expect(throws: XSideError.self) {
+            _ = try await service.backUp(signedBundleID: "b.T", deviceID: "D", deviceName: "n", appVersion: nil, includeCaches: false)
+        }
+        #expect(runner.pulled.isEmpty)
+        #expect(runner.calls.filter { $0.starts(with: ["devicectl", "device", "info", "files"]) }.count == 2)
     }
 
     @Test func restore_terminatesThenPushes() async throws {

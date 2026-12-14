@@ -60,7 +60,7 @@ private final class Ticks: @unchecked Sendable {
 @Suite struct BackupProgressTests {
     private func make(_ runner: ProgressTreeRunner) -> (BackupService, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bp-\(UUID().uuidString)")
-        return (BackupService(store: AppDataBackup(root: root), container: AppDataContainer(runner: runner)), root)
+        return (BackupService(store: AppDataBackup(root: root), container: AppDataContainer(runner: runner), listingRetryDelay: .zero), root)
     }
 
     @Test func reportsOneTickPerCopiedGroup_excludedNotCounted() async throws {
@@ -77,16 +77,19 @@ private final class Ticks: @unchecked Sendable {
         #expect(ticks.all.map { $0[0] } == [2, 3])
     }
 
-    @Test func fallbackWholePull_reportsUnknownTotalOnce() async throws {
+    /// No listing: refused before any copy, so no progress is reported at all.
+    @Test func noListing_reportsNoProgress() async throws {
         let runner = ProgressTreeRunner()
         runner.listable = false
         runner.tree = ["Documents/a": "1"]
         let (service, root) = make(runner)
         defer { try? FileManager.default.removeItem(at: root) }
         let ticks = Ticks()
-        _ = try await service.backUp(signedBundleID: "b.T", deviceID: "D", deviceName: "n", appVersion: nil,
-                                     includeCaches: false, progress: { ticks.add($0, $1, $2, $3) })
-        #expect(ticks.all == [[0, 0, 0, 0]])
+        await #expect(throws: XSideError.self) {
+            _ = try await service.backUp(signedBundleID: "b.T", deviceID: "D", deviceName: "n", appVersion: nil,
+                                         includeCaches: false, progress: { ticks.add($0, $1, $2, $3) })
+        }
+        #expect(ticks.all.isEmpty)
     }
 
     @Test func fraction_prefersBytes_fallsBackToFiles_nilWhenUnknown() {

@@ -98,13 +98,28 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
     /// directory itself is kept: devicectl copies into an existing one.
     /// The listing comes from the device: a path that could leave the backup's folder (absolute, `..`,
     /// `.`, empty components) is dropped, so no copy or cleanup is ever aimed outside it.
-    @Test func listFiles_dropsPathsThatCouldEscapeTheBackup() async throws {
+    /// Fail closed: an unsafe path is not dropped (a folder copied whole would still bring it along,
+    /// unchecked), it refuses the whole listing. Only the container root itself ("" or ".") is skipped.
+    @Test func listFiles_refusesAListingWithAnUnsafePath() async throws {
+        for bad in ["../x", "/etc/y", "a/../b", "./c", "a//d", "link/\u{301}x"] {
+            let runner = ContainerRunner()
+            let paths = ["Documents/a", bad, "Library/ok"]
+            let files: [[String: Any]] = paths.map { ["relativePath": $0, "resources": ["isDirectory": false], "metadata": [:]] }
+            runner.listing = try JSONSerialization.data(withJSONObject: ["result": ["files": files]])
+            await #expect(throws: XSideError.unsafeBackupPaths) {
+                _ = try await container(runner).listFiles(signedBundleID: "b", deviceID: "D1")
+            }
+        }
+    }
+
+    @Test func listFiles_skipsTheContainerRootEntry() async throws {
         let runner = ContainerRunner()
-        let paths = ["Documents/a", "../x", "/etc/y", "a/../b", "./c", "a//d", "Library/ok"]
-        let files: [[String: Any]] = paths.map { ["relativePath": $0, "resources": ["isDirectory": false], "metadata": [:]] }
+        let files: [[String: Any]] = ["", ".", "Documents/a"].map {
+            ["relativePath": $0, "resources": ["isDirectory": $0 != "Documents/a"], "metadata": [:]]
+        }
         runner.listing = try JSONSerialization.data(withJSONObject: ["result": ["files": files]])
         let entries = try #require(try await container(runner).listFiles(signedBundleID: "b", deviceID: "D1"))
-        #expect(entries.map(\.relativePath) == ["Documents/a", "Library/ok"])
+        #expect(entries.map(\.relativePath) == ["Documents/a"])
     }
 
     /// Checked on the bytes the file system sees, not on Swift characters: a `/` carrying a combining

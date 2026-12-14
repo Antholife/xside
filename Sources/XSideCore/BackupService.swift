@@ -45,10 +45,13 @@ public enum BackupProgress {
 public struct BackupService: DataBackingUp {
     private let store: AppDataBackup
     private let container: AppDataContainer
+    /// Before asking for the container's listing a second time (the device may have blinked).
+    private let listingRetryDelay: Duration
 
-    public init(store: AppDataBackup, container: AppDataContainer) {
+    public init(store: AppDataBackup, container: AppDataContainer, listingRetryDelay: Duration = .seconds(2)) {
         self.store = store
         self.container = container
+        self.listingRetryDelay = listingRetryDelay
     }
 
     public func list(signedBundleID: String, deviceID: String) async -> [BackupSnapshot] {
@@ -78,37 +81,35 @@ public struct BackupService: DataBackingUp {
         defer { try? fm.removeItem(at: temp) }
 
         let excluded = Self.excludedPrefixes(includeCaches: includeCaches)
-        if let entries = try await container.listFiles(signedBundleID: signedBundleID, deviceID: deviceID) {
-            // Paths the Mac can't keep apart (case, Unicode normalization) are refused before any copy.
-            guard AppDataContainer.macCollision(in: entries.map(\.relativePath)) == nil else {
-                throw XSideError.unsafeBackupPaths
-            }
-            // Copy whole clean directories in one devicectl call each, not file by file: an app with
-            // hundreds of tiny files (YouTube's logs) is pulled in a handful of calls, not hundreds.
-            let targets = Self.copyTargets(entries, excluded: excluded)
-            let filesTotal = targets.reduce(0) { $0 + $1.files }
-            let bytesTotal = targets.reduce(Int64(0)) { $0 + $1.bytes }
-            var filesDone = 0, bytesDone: Int64 = 0
-            for t in targets {
-                try Task.checkCancellation() // Cancel stops between copies; the defer removes the temp
-                let dest = t.path.isEmpty ? temp : temp.appendingPathComponent(t.path)
-                let source = t.path.isEmpty ? "/" : (t.isDirectory ? String(t.path.dropLast()) : t.path)
-                // devicectl drops the source's contents into an existing destination directory.
-                try fm.createDirectory(at: t.isDirectory ? dest : dest.deletingLastPathComponent(),
-                                       withIntermediateDirectories: true)
-                try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: source, to: dest,
-                                         within: temp)
-                filesDone += t.files; bytesDone += t.bytes
-                progress(filesDone, filesTotal, bytesDone, bytesTotal)
-            }
-        } else {
-            // Listing unavailable (unsupported, or the device blinked): copy everything, then prune.
-            progress(0, 0, 0, 0) // unknown total: indeterminate
-            try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: "/", to: temp,
+        // The listing is what every copy is checked against: without it, no backup (no more « copy
+        // everything unchecked » fallback). Asked twice, the device may have blinked.
+        var listed = try await container.listFiles(signedBundleID: signedBundleID, deviceID: deviceID)
+        if listed == nil {
+            if listingRetryDelay > .zero { try await Task.sleep(for: listingRetryDelay) }
+            listed = try await container.listFiles(signedBundleID: signedBundleID, deviceID: deviceID)
+        }
+        guard let entries = listed else { throw XSideError.commandFailed(tool: "devicectl", status: 1) }
+        // Paths the Mac can't keep apart (case, Unicode normalization) are refused before any copy.
+        guard AppDataContainer.macCollision(in: entries.map(\.relativePath)) == nil else {
+            throw XSideError.unsafeBackupPaths
+        }
+        // Copy whole clean directories in one devicectl call each, not file by file: an app with
+        // hundreds of tiny files (YouTube's logs) is pulled in a handful of calls, not hundreds.
+        let targets = Self.copyTargets(entries, excluded: excluded)
+        let filesTotal = targets.reduce(0) { $0 + $1.files }
+        let bytesTotal = targets.reduce(Int64(0)) { $0 + $1.bytes }
+        var filesDone = 0, bytesDone: Int64 = 0
+        for t in targets {
+            try Task.checkCancellation() // Cancel stops between copies; the defer removes the temp
+            let dest = t.path.isEmpty ? temp : temp.appendingPathComponent(t.path)
+            let source = t.path.isEmpty ? "/" : (t.isDirectory ? String(t.path.dropLast()) : t.path)
+            // devicectl drops the source's contents into an existing destination directory.
+            try fm.createDirectory(at: t.isDirectory ? dest : dest.deletingLastPathComponent(),
+                                   withIntermediateDirectories: true)
+            try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: source, to: dest,
                                      within: temp)
-            for prefix in excluded {
-                try? fm.removeItem(at: temp.appendingPathComponent(String(prefix.dropLast())))
-            }
+            filesDone += t.files; bytesDone += t.bytes
+            progress(filesDone, filesTotal, bytesDone, bytesTotal)
         }
 
         if onlyIfChanged,
