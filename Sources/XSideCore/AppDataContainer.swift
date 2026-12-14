@@ -78,13 +78,23 @@ public struct AppDataContainer: Sendable {
     /// inside `root`; without one, a retry just runs again over what's there.
     public func pull(signedBundleID: String, deviceID: String, relativePath: String, to dest: URL,
                      within root: URL? = nil) async throws {
-        if let root, !Self.isInside(dest, root) {
-            throw XSideError.invalidIPA("Backup destination outside its folder: \(dest.lastPathComponent)")
-        }
+        // What the destination was before any attempt (lstat): a retry puts back an empty folder there.
+        let wasDirectory = (try? FileManager.default.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType
+            == .typeDirectory
+        // Fail closed, before EVERY attempt: an attempt may leave a link in the way, and the next one
+        // must never be run through it.
         try await copy(["devicectl", "device", "copy", "from", "--device", deviceID,
                         "--domain-type", "appDataContainer", "--domain-identifier", signedBundleID,
                         "--source", relativePath, "--destination", dest.path],
-                       beforeRetry: { try Self.resetDestination(dest, within: root) })
+                       beforeAttempt: { attempt in
+            guard let root else { return }
+            if attempt > 0 { try Self.resetDestination(dest, within: root, wasDirectory: wasDirectory) }
+            guard Self.isInside(dest, root) else { throw Self.outsideBackup(dest) }
+        })
+    }
+
+    private static func outsideBackup(_ dest: URL) -> XSideError {
+        XSideError.invalidIPA("Backup destination outside its folder: \(dest.lastPathComponent)")
     }
 
     /// A container path from the device's listing that stays inside the backup's folder: relative,
@@ -93,6 +103,10 @@ public struct AppDataContainer: Sendable {
     /// Checked on the UTF-8 bytes the file system sees, not on Swift Characters: a `/` carrying a
     /// combining mark is a single Character, yet byte 0x2F on disk.
     static func isSafeRelativePath(_ path: String) -> Bool {
+        // A `/` merged into a larger Character (a combining mark after it) splits one way as text and
+        // another on disk: such a path never comes out of the listing, so every String-level step that
+        // follows (grouping, exclusions) agrees with the file system.
+        guard !path.contains(where: { $0 != "/" && $0.unicodeScalars.contains("/") }) else { return false }
         var bytes = Array(path.utf8)
         guard !bytes.isEmpty, bytes.first != 0x2F, !bytes.contains(0) else { return false }
         if bytes.last == 0x2F { bytes.removeLast() }
@@ -106,15 +120,22 @@ public struct AppDataContainer: Sendable {
     /// link, dangling or not, checked without following it (lstat): an earlier copy can leave a link in
     /// the backup folder, and writing through it would leave the folder. Components that don't exist
     /// yet (a file about to be pulled) end the check: nothing is there to be a link.
+    /// Works on the UTF-8 bytes the file system sees (a `/` inside a larger Character is still a
+    /// separator on disk).
     static func isInside(_ url: URL, _ root: URL) -> Bool {
-        let rootPath = root.standardizedFileURL.path
-        let path = url.standardizedFileURL.path
-        guard path == rootPath || path.hasPrefix(rootPath + "/") else { return false }
+        let rootBytes = Array(root.standardizedFileURL.path.utf8)
+        let pathBytes = Array(url.standardizedFileURL.path.utf8)
+        guard pathBytes.starts(with: rootBytes),
+              pathBytes.count == rootBytes.count || pathBytes[rootBytes.count] == 0x2F else { return false }
         let fm = FileManager.default
-        var current = URL(fileURLWithPath: rootPath, isDirectory: true)
-        for component in path.dropFirst(rootPath.count).split(separator: "/") {
-            current.appendPathComponent(String(component))
-            guard let attributes = try? fm.attributesOfItem(atPath: current.path) else { return true }
+        var current = rootBytes
+        for component in pathBytes[rootBytes.count...].split(separator: 0x2F) {
+            if component.elementsEqual([0x2E, 0x2E]) { return false }
+            current.append(0x2F)
+            current.append(contentsOf: component)
+            guard let attributes = try? fm.attributesOfItem(atPath: String(decoding: current, as: UTF8.self)) else {
+                return true // nothing there yet: no link below it either
+            }
             if attributes[.type] as? FileAttributeType == .typeSymbolicLink { return false }
         }
         return true
@@ -124,15 +145,21 @@ public struct AppDataContainer: Sendable {
     /// read-only) must not make the next one fail with « Permission denied ». A directory is recreated
     /// empty, since devicectl copies into an existing one; a file is just removed. Refused (nothing
     /// deleted) unless `dest`, symlinks resolved, is `root` or inside it.
-    static func resetDestination(_ dest: URL, within root: URL?) throws {
-        guard let root, isInside(dest, root) else { return }
+    /// Throws (fails closed) when what lies above `dest` isn't a real folder of the backup. A link AT
+    /// `dest` is removed itself, never followed. `wasDirectory`: what `dest` was before the first
+    /// attempt (nil: judge by what's there now).
+    static func resetDestination(_ dest: URL, within root: URL?, wasDirectory: Bool? = nil) throws {
+        guard let root else { return }
+        let isRoot = dest.standardizedFileURL.path == root.standardizedFileURL.path
+        guard isRoot || isInside(dest.deletingLastPathComponent(), root) else { throw outsideBackup(dest) }
         let fm = FileManager.default
-        // The item itself, not what a link points at.
-        guard let type = (try? fm.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType else { return }
-        let isDirectory = type == .typeDirectory
-        if isDirectory { makeDirectoriesWritable(dest) }
-        try fm.removeItem(at: dest)
-        if isDirectory { try fm.createDirectory(at: dest, withIntermediateDirectories: true) }
+        if let type = (try? fm.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType {
+            if type == .typeDirectory { makeDirectoriesWritable(dest) }
+            try fm.removeItem(at: dest)
+            if wasDirectory ?? (type == .typeDirectory) { try fm.createDirectory(at: dest, withIntermediateDirectories: false) }
+        } else if wasDirectory == true {
+            try fm.createDirectory(at: dest, withIntermediateDirectories: false)
+        }
     }
 
     /// Adds the owner's write bit to every real directory of a tree (all that removing its entries
@@ -196,17 +223,19 @@ public struct AppDataContainer: Sendable {
     /// Runs a `devicectl copy`, retrying a failed one a few times (force-quitting the app mid-backup
     /// interrupts the running copy, but the container is still readable once the app is dead, so the
     /// retry finishes — killing the app must not cut the operation). A cancelled copy is never
-    /// retried. `beforeRetry` runs before each retry: a pull empties its destination there, since
-    /// devicectl cannot overwrite a read-only file the interrupted attempt left behind.
-    private func copy(_ arguments: [String], beforeRetry: (() throws -> Void)? = nil) async throws {
+    /// retried. `beforeAttempt` runs before every attempt, outside the retry: a pull checks its
+    /// destination there (and, on a retry, empties it first, since devicectl cannot overwrite a
+    /// read-only file the interrupted attempt left behind); a refusal ends the copy.
+    private func copy(_ arguments: [String], beforeAttempt: ((_ attempt: Int) throws -> Void)? = nil) async throws {
         var lastError: Error = XSideError.commandFailed(tool: "devicectl", status: 1)
         for attempt in 0..<Self.copyAttempts {
             if attempt > 0 {
                 try Task.checkCancellation() // a cancelled backup/restore doesn't retry
                 if copyRetryDelay > .zero { try? await Task.sleep(for: copyRetryDelay) }
                 try Task.checkCancellation()
-                try beforeRetry?()
             }
+            // Outside the do/catch: a refusal here ends the copy, it is never retried.
+            try beforeAttempt?(attempt)
             do {
                 let result = try await runner.run("/usr/bin/xcrun", arguments, cwd: nil, timeout: CommandTimeout.deviceInstall)
                 guard result.status == 0 else {

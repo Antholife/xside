@@ -41,6 +41,31 @@ private final class ContainerRunner: CommandRunning, @unchecked Sendable {
     }
 }
 
+/// First copy: turns the destination (or, with `linkParent`, its parent) into a link to `outside`, then
+/// fails. Every later copy writes a marker into the destination, as devicectl would.
+private final class LinkingRunner: CommandRunning, @unchecked Sendable {
+    let outside: URL
+    let linkParent: Bool
+    var attempts = 0
+    init(outside: URL, linkParent: Bool) { self.outside = outside; self.linkParent = linkParent }
+
+    func run(_ executable: String, _ arguments: [String], cwd: URL?, timeout: Duration) async throws -> CommandResult {
+        guard arguments.starts(with: ["devicectl", "device", "copy", "from"]),
+              let i = arguments.firstIndex(of: "--destination") else { return CommandResult(status: 0, stdout: Data(), stderr: "") }
+        let dest = URL(fileURLWithPath: arguments[i + 1])
+        attempts += 1
+        let fm = FileManager.default
+        if attempts == 1 {
+            let target = linkParent ? dest.deletingLastPathComponent() : dest
+            try fm.removeItem(at: target)
+            try fm.createSymbolicLink(at: target, withDestinationURL: outside)
+            return CommandResult(status: 1, stdout: Data(), stderr: "ERROR: interrupted")
+        }
+        try Data("m".utf8).write(to: dest.appendingPathComponent("marker"))
+        return CommandResult(status: 0, stdout: Data(), stderr: "")
+    }
+}
+
 /// First copy: leaves a read-only file in the destination (as an interrupted devicectl copy did with
 /// iOS's dyld cache), then fails. Second copy: records what it finds there, then succeeds.
 private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
@@ -132,6 +157,61 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         #expect(runner.calls.isEmpty)
     }
 
+    /// The link check splits on bytes too: « link/́x » is one Character component but two on disk, the
+    /// first being a link.
+    @Test func pull_refusesALinkHiddenBehindACombiningSlash() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-combo-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), outside = base.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: outside)
+        let runner = ContainerRunner()
+        await #expect(throws: XSideError.self) {
+            try await container(runner).pull(signedBundleID: "b", deviceID: "D1", relativePath: "x",
+                                             to: URL(fileURLWithPath: root.path + "/link/\u{301}x"), within: root)
+        }
+        #expect(runner.calls.isEmpty)
+        // And such a path never comes out of the device's listing.
+        #expect(!AppDataContainer.isSafeRelativePath("link/\u{301}x"))
+    }
+
+    /// A first attempt that left a link where the destination was: the retry removes the link itself
+    /// (never following it), recreates the folder, and copies there, never through the link.
+    @Test func pull_retryNeverWritesThroughALinkAtTheDestination() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-retrylink-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), outside = base.appendingPathComponent("outside")
+        let dest = root.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let runner = LinkingRunner(outside: outside, linkParent: false)
+        try await AppDataContainer(runner: runner, copyRetryDelay: .zero)
+            .pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library", to: dest, within: root)
+        #expect(runner.attempts == 2)
+        #expect(!FileManager.default.fileExists(atPath: outside.appendingPathComponent("marker").path))
+        #expect(FileManager.default.fileExists(atPath: dest.appendingPathComponent("marker").path))
+        let type = try FileManager.default.attributesOfItem(atPath: dest.path)[.type] as? FileAttributeType
+        #expect(type == .typeDirectory)
+    }
+
+    /// A link above the destination after a failed attempt: the retry is refused (fail closed), not run.
+    @Test func pull_retryIsRefusedWhenAParentBecameALink() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-retryparent-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), outside = base.appendingPathComponent("outside")
+        let dest = root.appendingPathComponent("Library/Sub")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside.appendingPathComponent("Sub"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let runner = LinkingRunner(outside: outside, linkParent: true)
+        await #expect(throws: XSideError.self) {
+            try await AppDataContainer(runner: runner, copyRetryDelay: .zero)
+                .pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library/Sub", to: dest, within: root)
+        }
+        #expect(runner.attempts == 1)
+        #expect(!FileManager.default.fileExists(atPath: outside.appendingPathComponent("Sub/marker").path))
+    }
+
     /// A retry's cleanup only ever deletes inside the backup's own folder.
     @Test func resetDestination_refusesOutsideTheRoot() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-reset-\(UUID().uuidString)")
@@ -140,8 +220,11 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
         try Data("keep".utf8).write(to: outside.appendingPathComponent("f"))
         defer { try? FileManager.default.removeItem(at: base) }
-        try AppDataContainer.resetDestination(outside, within: root)
-        try AppDataContainer.resetDestination(root.appendingPathComponent("../other"), within: root)
+        // Refused loudly (fail closed), and nothing deleted.
+        #expect(throws: XSideError.self) { try AppDataContainer.resetDestination(outside, within: root) }
+        #expect(throws: XSideError.self) {
+            try AppDataContainer.resetDestination(root.appendingPathComponent("../other"), within: root)
+        }
         #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("f").path))
     }
 
