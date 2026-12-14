@@ -78,6 +78,9 @@ public struct AppDataContainer: Sendable {
     /// inside `root`; without one, a retry just runs again over what's there.
     public func pull(signedBundleID: String, deviceID: String, relativePath: String, to dest: URL,
                      within root: URL? = nil) async throws {
+        if let root, !Self.isInside(dest, root) {
+            throw XSideError.invalidIPA("Backup destination outside its folder: \(dest.lastPathComponent)")
+        }
         try await copy(["devicectl", "device", "copy", "from", "--device", deviceID,
                         "--domain-type", "appDataContainer", "--domain-identifier", signedBundleID,
                         "--source", relativePath, "--destination", dest.path],
@@ -87,11 +90,28 @@ public struct AppDataContainer: Sendable {
     /// A container path from the device's listing that stays inside the backup's folder: relative,
     /// and no `.`, `..` or empty component (one trailing `/` is allowed). The listing is the device's
     /// word, so nothing in it is trusted to stay put.
+    /// Checked on the UTF-8 bytes the file system sees, not on Swift Characters: a `/` carrying a
+    /// combining mark is a single Character, yet byte 0x2F on disk.
     static func isSafeRelativePath(_ path: String) -> Bool {
-        guard !path.isEmpty, !path.hasPrefix("/") else { return false }
-        let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
-        let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
-        return !parts.isEmpty && !parts.contains { $0.isEmpty || $0 == "." || $0 == ".." }
+        var bytes = Array(path.utf8)
+        guard !bytes.isEmpty, bytes.first != 0x2F, !bytes.contains(0) else { return false }
+        if bytes.last == 0x2F { bytes.removeLast() }
+        let parts = bytes.split(separator: 0x2F, omittingEmptySubsequences: false)
+        return !parts.isEmpty && !parts.contains {
+            $0.isEmpty || $0.elementsEqual([0x2E]) || $0.elementsEqual([0x2E, 0x2E])
+        }
+    }
+
+    /// `url` is `root` or inside it, `.`/`..` and symlinks resolved. A path that doesn't exist yet (a
+    /// file about to be pulled) is judged by its existing parent.
+    static func isInside(_ url: URL, _ root: URL) -> Bool {
+        func resolved(_ u: URL) -> String {
+            let s = u.standardizedFileURL
+            if FileManager.default.fileExists(atPath: s.path) { return s.resolvingSymlinksInPath().path }
+            return s.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(s.lastPathComponent).path
+        }
+        let rootPath = resolved(root), path = resolved(url)
+        return path == rootPath || path.hasPrefix(rootPath + "/")
     }
 
     /// Empties a pull's destination before a retry: what the interrupted attempt left there (some of it
@@ -99,11 +119,8 @@ public struct AppDataContainer: Sendable {
     /// empty, since devicectl copies into an existing one; a file is just removed. Refused (nothing
     /// deleted) unless `dest`, symlinks resolved, is `root` or inside it.
     static func resetDestination(_ dest: URL, within root: URL?) throws {
-        guard let root else { return }
+        guard let root, isInside(dest, root) else { return }
         let fm = FileManager.default
-        let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
-        let destPath = dest.standardizedFileURL.resolvingSymlinksInPath().path
-        guard destPath == rootPath || destPath.hasPrefix(rootPath + "/") else { return }
         // The item itself, not what a link points at.
         guard let type = (try? fm.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType else { return }
         let isDirectory = type == .typeDirectory

@@ -82,6 +82,30 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         #expect(entries.map(\.relativePath) == ["Documents/a", "Library/ok"])
     }
 
+    /// Checked on the bytes the file system sees, not on Swift characters: a `/` carrying a combining
+    /// mark is one Character (so it splits nothing and doesn't start the path), yet byte 0x2F on disk.
+    @Test func isSafeRelativePath_checksBytesNotCharacters() {
+        #expect(!AppDataContainer.isSafeRelativePath("..\u{2F}\u{301}etc"))   // « ../́etc »: a .. component on disk
+        #expect(!AppDataContainer.isSafeRelativePath("\u{2F}\u{301}etc"))     // starts with byte 0x2F
+        #expect(!AppDataContainer.isSafeRelativePath("a/b\u{0}c"))            // NUL
+        #expect(AppDataContainer.isSafeRelativePath("Documents/caf\u{E9}.db"))
+        #expect(AppDataContainer.isSafeRelativePath("Library/"))
+    }
+
+    /// A pull aimed outside its backup folder is refused before anything is copied.
+    @Test func pull_refusesADestinationOutsideTheRoot() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-pullroot-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let runner = ContainerRunner()
+        await #expect(throws: XSideError.self) {
+            try await container(runner).pull(signedBundleID: "b", deviceID: "D1", relativePath: "x",
+                                             to: root.appendingPathComponent("../elsewhere"), within: root)
+        }
+        #expect(runner.calls.isEmpty)
+    }
+
     /// A retry's cleanup only ever deletes inside the backup's own folder.
     @Test func resetDestination_refusesOutsideTheRoot() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-reset-\(UUID().uuidString)")
