@@ -45,6 +45,19 @@ import Foundation
         #expect(targets.contains { $0.path == "Library/Preferences/" })
     }
 
+    /// No dyld cache in the listing: Library/ is copied whole, as before it was excluded, instead of
+    /// one copy per child of Library/ and Library/Caches/.
+    @Test func dyldExclusionSplitsNothingWhenItIsNotThere() {
+        let entries = [
+            file("Documents/a", 1),
+            file("Library/Caches/com.google.ios.youtube/feed.db", 9),
+            file("Library/Caches/loose1", 1), file("Library/Caches/loose2", 1),
+            file("Library/Preferences/p", 3),
+        ]
+        let targets = BackupService.copyTargets(entries, excluded: BackupService.excludedPrefixes(includeCaches: true))
+        #expect(targets.map(\.path) == ["Documents/", "Library/"])
+    }
+
     @Test func wholeRootWhenNothingExcludedWithin() {
         // includeCaches on, no tmp in the tree: the root itself has no excluded subtree, one copy.
         let entries = [file("Documents/a", 1), file("Library/Caches/c", 2)]

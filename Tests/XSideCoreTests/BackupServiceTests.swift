@@ -8,6 +8,10 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
     var tree: [String: String] = [:]
     var listable = true
     var fileOnly = false
+    /// Files that appear on the device after the listing, before the copies (a launch writing them).
+    var appearsAfterListing: [String: String] = [:]
+    /// Pulling this source leaves a link to the URL at the destination (a hostile copy).
+    var linkOnPull: [String: URL] = [:]
     private let lock = NSLock()
     private(set) var calls: [[String]] = []
     private(set) var pulled: [String] = []
@@ -33,7 +37,11 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
         if arguments.starts(with: ["devicectl", "device", "copy", "from"]) {
             let src = arguments[arguments.firstIndex(of: "--source")! + 1]
             let dest = URL(fileURLWithPath: arguments[arguments.firstIndex(of: "--destination")! + 1])
-            lock.withLock { pulled.append(src) }
+            lock.withLock { pulled.append(src); tree.merge(appearsAfterListing) { $1 } }
+            if let target = linkOnPull[src] {
+                try FileManager.default.createSymbolicLink(at: dest, withDestinationURL: target)
+                return ok
+            }
             // Like devicectl, the destination's parent must already exist.
             guard FileManager.default.fileExists(atPath: dest.deletingLastPathComponent().path) else {
                 return CommandResult(status: 1, stdout: Data(), stderr: "no such destination directory")
@@ -84,6 +92,63 @@ private final class TreeRunner: CommandRunning, @unchecked Sendable {
                                              includeCaches: true)
             }
             #expect(runner.pulled.isEmpty)
+        }
+    }
+
+    /// Folders that are never copied (tmp, caches when off) can't collide on the Mac: a pair there
+    /// doesn't refuse the backup.
+    @Test func backUp_ignoresCollisionsInFoldersItNeverCopies() async throws {
+        for (tree, caches) in [(["Documents/a": "1", "tmp/Upload.json": "2", "tmp/upload.json": "3"], true),
+                               (["Documents/a": "1", "Library/Caches/Img/AbC": "2", "Library/Caches/Img/aBc": "3"], false)] {
+            let runner = TreeRunner()
+            runner.tree = tree
+            let (service, _, root) = make(runner)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let snap = try await service.backUp(signedBundleID: "b", deviceID: "D", deviceName: "n", appVersion: nil,
+                                                includeCaches: caches)
+            #expect(snap != nil)
+        }
+    }
+
+    /// The dyld cache written after the listing comes with Library/ copied whole: it is removed
+    /// from the backup all the same.
+    @Test func backUp_dropsADyldCacheThatAppearedAfterTheListing() async throws {
+        let runner = TreeRunner()
+        runner.tree = ["Documents/a": "1", "Library/Preferences/p": "2"]
+        runner.appearsAfterListing = ["Library/Caches/com.apple.dyld/YouTube.dyld4": "x"]
+        let (service, store, root) = make(runner)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let snap = try #require(try await service.backUp(signedBundleID: "b", deviceID: "D", deviceName: "n",
+                                                        appVersion: nil, includeCaches: true))
+        let kept = files(await store.snapshotDir(snap))
+        #expect(kept.contains("Library/Preferences/p"))
+        #expect(!kept.contains { $0.hasPrefix("Library/Caches/com.apple.dyld") })
+    }
+
+    /// A link left by an earlier single-file pull never gets a folder created through it.
+    @Test func backUp_neverCreatesFoldersThroughALinkLeftByAPull() async throws {
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("bs-out-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let runner = TreeRunner()
+        runner.tree = ["Library/Caches": "L", "Library/Caches/com.x/y.db": "d", "Library/Caches/com.apple.dyld/z": "z"]
+        runner.linkOnPull = ["Library/Caches": outside]
+        let (service, _, root) = make(runner)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await #expect(throws: XSideError.self) {
+            _ = try await service.backUp(signedBundleID: "b", deviceID: "D", deviceName: "n", appVersion: nil,
+                                         includeCaches: true)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
+    }
+
+    /// APFS folds case beyond Foundation's caseInsensitive option (Cyrillic Extended-C, ß).
+    @Test func macCollision_foldsCaseLikeAPFS() {
+        let pairs: [(String, String)] = [("\u{1C80}", "\u{0432}"), ("\u{1C81}", "\u{0434}"), ("\u{1C82}", "\u{043E}"),
+                                         ("\u{1C83}", "\u{0441}"), ("\u{1C84}", "\u{0442}"), ("\u{1C85}", "\u{0442}"),
+                                         ("\u{1C86}", "\u{044A}"), ("\u{1C87}", "\u{0463}"), ("\u{1C88}", "\u{A64B}")]
+        for (a, b) in pairs {
+            #expect(AppDataContainer.macCollision(in: ["Documents/x/" + b, "Documents/x/" + a + "/evil.plist"]) != nil, "\(a)")
         }
     }
 

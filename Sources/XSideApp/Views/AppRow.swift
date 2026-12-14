@@ -613,6 +613,13 @@ enum AppRowAlerts {
                    confirm: L("popover.app.stopRefreshing"), cancel: L("popover.app.close"), destructive: false)
     }
 
+    /// The backup asked before uninstalling failed: true to uninstall anyway (its data goes with it).
+    static func uninstallAfterFailedBackup(app: String, reason: String?) -> Bool {
+        run(title: L("popover.app.uninstallBackupFailedTitle", app),
+            message: (reason ?? L("fiche.data.backUpNow.failed")) + "\n\n" + L("popover.app.uninstallBackupFailed.text"),
+            confirm: L("popover.app.uninstallAnyway"), cancel: L("popover.app.close"), destructive: true)
+    }
+
     /// The first button (Return) confirms; the second one (Escape) cancels. Without `confirm`,
     /// the only button closes the alert.
     @discardableResult

@@ -3241,7 +3241,9 @@ final class AppModel {
         devices.first { $0.id == id }?.name ?? cachedNames[id] ?? id
     }
 
-    enum BackupOutcome { case saved(version: String?), unchanged, cancelled, failed }
+    /// `failed`'s reason: the message to show when it isn't a connection problem (a refused
+    /// listing), nil for the generic « check the device » one.
+    enum BackupOutcome { case saved(version: String?), unchanged, cancelled, failed(reason: String?) }
 
     /// The running manual backup of each app, so any surface (panel, menu, fiche) can cancel it.
     private var backupTasks: [JobKey: Task<Void, Never>] = [:]
@@ -3304,7 +3306,8 @@ final class AppModel {
             return .cancelled
         } catch {
             Self.logger.error("backup failed: \(String(describing: type(of: error)))")
-            return .failed
+            if case .unsafeBackupPaths? = error as? XSideError { return .failed(reason: localizedMessage(error)) }
+            return .failed(reason: nil)
         }
     }
 

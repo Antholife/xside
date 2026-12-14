@@ -28,7 +28,8 @@ public struct AppDataContainer: Sendable {
     /// Left out of a backup, always: the app's temporary files, and iOS's dyld closure cache (rebuilt by
     /// the system, never the person's data, and written read-only, which broke a copy retry into a
     /// destination already holding it: « Permission denied »).
-    static let excludedPrefixes = ["tmp/", "Library/Caches/com.apple.dyld/"]
+    static let excludedPrefixes = ["tmp/", dyldCachePrefix]
+    static let dyldCachePrefix = "Library/Caches/com.apple.dyld/"
     static let cachesPrefix = "Library/Caches/"
     /// A copy is tried this many times total before giving up (one try plus retries).
     static let copyAttempts = 3
@@ -139,13 +140,21 @@ public struct AppDataContainer: Sendable {
     /// same on the Mac's disk, which ignores case and Unicode normalization: nil when there are none.
     /// Such a pair would make one copy land in another's folder, through whatever link it holds.
     /// Compared on bytes once folded, since Swift's `==` already treats « é » and « é » as equal.
+    /// How the Mac's disk sees a name: decomposed, then case-folded fully. Foundation's
+    /// `.caseInsensitive` alone leaves some letters APFS folds (U+1C80…U+1C88, « ß »): upper- then
+    /// lowercasing maps them first.
+    static func macKey(_ name: String) -> String {
+        name.decomposedStringWithCanonicalMapping.uppercased().lowercased()
+            .folding(options: .caseInsensitive, locale: nil).decomposedStringWithCanonicalMapping
+    }
+
     public static func macCollision(in paths: [String]) -> (String, String)? {
         var seen: [String: String] = [:]
         for path in paths {
             var prefix = ""
             for component in path.split(separator: "/", omittingEmptySubsequences: true) {
                 prefix = prefix.isEmpty ? String(component) : prefix + "/" + component
-                let key = prefix.decomposedStringWithCanonicalMapping.folding(options: .caseInsensitive, locale: nil)
+                let key = Self.macKey(prefix)
                 if let other = seen[key] {
                     if !other.utf8.elementsEqual(prefix.utf8) { return (other, prefix) }
                 } else {
@@ -200,6 +209,16 @@ public struct AppDataContainer: Sendable {
 
     /// Adds the owner's write bit to every real directory of a tree (all that removing its entries
     /// needs), never through a symbolic link: a link in it can't make this touch anything outside.
+    /// Removes what lies at `url` (a link itself, never followed; a read-only folder made writable
+    /// first). Nothing there: nothing done. Throws when what lies above isn't a real folder of `root`.
+    static func remove(_ url: URL, within root: URL) throws {
+        guard isInside(url.deletingLastPathComponent(), root) else { throw XSideError.unsafeBackupPaths }
+        let fm = FileManager.default
+        guard let type = (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType else { return }
+        if type == .typeDirectory { makeDirectoriesWritable(url) }
+        try fm.removeItem(at: url)
+    }
+
     private static func makeDirectoriesWritable(_ url: URL) {
         let fm = FileManager.default
         let inside = (fm.enumerator(atPath: url.path)?.allObjects as? [String] ?? []).map { url.appendingPathComponent($0).path }

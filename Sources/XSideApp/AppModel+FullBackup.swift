@@ -7,6 +7,8 @@ extension AppModel {
     struct FullBackupResult {
         var saved: Int
         var failedApps: [String]
+        /// Saved, but without the data that was asked for (the capture failed): said, never a silent gap.
+        var dataMissingApps: [String] = []
     }
 
     /// Which aspects can be included for this installation right now (greys the sheet's columns).
@@ -37,6 +39,7 @@ extension AppModel {
         var failed: [String] = []
         let total = max(selections.count, 1)
 
+        var dataMissing: [String] = []
         for (i, sel) in selections.enumerated() {
             let record = records.first { $0.id == sel.entry.record.id } ?? sel.entry.record
             let installation = record.installations.first { $0.deviceID == sel.entry.installation.deviceID } ?? sel.entry.installation
@@ -82,6 +85,7 @@ extension AppModel {
             }
 
             var hasData = false, dataBytes = 0, dataCaches = includeCaches
+            defer { if inc.data && !hasData && hasIPA { dataMissing.append(name) } }
             if inc.data, let (zip, snap) = await captureDataForBackup(record: record, installation: installation, includeCaches: includeCaches,
                                                                       progress: { inner in progress((Double(i) + inner) / Double(total), name) }) {
                 if (try? fm.copyItem(at: zip, to: appDir.appendingPathComponent("data.zip"))) != nil {
@@ -109,7 +113,7 @@ extension AppModel {
         } catch {
             return FullBackupResult(saved: 0, failedApps: selections.map { $0.entry.record.displayName })
         }
-        return FullBackupResult(saved: entries.count, failedApps: failed)
+        return FullBackupResult(saved: entries.count, failedApps: failed, dataMissingApps: dataMissing)
     }
 
     /// Outcome of a restore: how many apps came back, and the names of those that could not.

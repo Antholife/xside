@@ -211,6 +211,11 @@ struct FullBackupSheet: View {
             running = nil; status = ""
             if result.saved > 0 {
                 model.showToast(L("backup.full.done", result.saved))
+                // What the archive lacks is said, not only counted.
+                var gaps: [String] = []
+                if !result.dataMissingApps.isEmpty { gaps.append(L("backup.full.dataMissing", result.dataMissingApps.joined(separator: ", "))) }
+                if !result.failedApps.isEmpty { gaps.append(L("backup.full.appsFailed", result.failedApps.joined(separator: ", "))) }
+                if !gaps.isEmpty { AppDataActions.alert(gaps.joined(separator: "\n\n")) }
                 dismiss()
             } else {
                 AppDataActions.alert(L("backup.full.failed"))

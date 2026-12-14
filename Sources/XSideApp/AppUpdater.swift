@@ -122,8 +122,11 @@ extension AppModel {
             let reason: NotifyReason = !stable ? .prerelease : (isAuto ? .suspect : .notifyMode)
             return .notify(version: version, reason: reason)
         }
-        // Safety snapshot of the version installed NOW, before the update replaces it. Best-effort.
-        await backUpBeforeUpdate(record: record, device: device, userInitiated: userInitiated)
+        // Safety snapshot of the version installed NOW, before the update replaces it. When it fails,
+        // an automatic update waits for the person (offered instead); a clicked one goes on, said.
+        guard await backUpBeforeUpdate(record: record, device: device, userInitiated: userInitiated) else {
+            return .notify(version: version, reason: .notifyMode)
+        }
         do {
             // No `importedInto`: that would reinstall the stored (old) IPA. Without it the new IPA is
             // imported over the record found by bundle id (same id, options and data kept).
@@ -142,23 +145,29 @@ extension AppModel {
     }
 
     /// Runs the existing backup of the currently installed version before an app update. Skipped when
-    /// the setting is off or the device has no installation of the app yet (nothing to save). A
-    /// failure never blocks the update: it is logged, and shown as a toast when the person clicked.
-    private func backUpBeforeUpdate(record: AppRecord, device: Device, userInitiated: Bool) async {
+    /// the setting is off or the device has no installation of the app yet (nothing to save). False:
+    /// the backup failed and nobody clicked, so the update must not install on its own (it would
+    /// replace the data with no snapshot); a clicked update goes on, with a toast.
+    private func backUpBeforeUpdate(record: AppRecord, device: Device, userInitiated: Bool) async -> Bool {
         let live = records.first(where: { $0.id == record.id }) ?? record
-        guard let installation = live.installations.first(where: { $0.deviceID == device.id }) else { return }
+        guard let installation = live.installations.first(where: { $0.deviceID == device.id }) else { return true }
         // Per device: this device's own « Sauvegarder avant une mise à jour » / « Sauvegarder les
         // données » (its inApp), falling back to the shared app options. Reading only the shared value
         // could skip the safety snapshot for a device that enabled it per-device (data-loss risk).
         let inApp = installation.inApp
         guard AppManagement.shouldBackUpBeforeUpdate(override: inApp?.backupBeforeUpdate.value ?? live.options.backupBeforeUpdate,
                                                      default: Self.setting(Self.backupBeforeUpdateDefaultKey),
-                                                     backupData: inApp.map { $0.backupData.value } ?? live.options.backupData) else { return }
+                                                     backupData: inApp.map { $0.backupData.value } ?? live.options.backupData) else { return true }
         switch await backUpNow(AppEntry(record: live, installation: installation)) {
-        case .saved, .unchanged, .cancelled: break
+        case .saved, .unchanged, .cancelled: return true
         case .failed:
+            guard userInitiated else {
+                Self.updateLogger.notice("pre-update backup failed for \(live.displayName, privacy: .public); not updating on its own")
+                return false
+            }
             Self.updateLogger.notice("pre-update backup failed for \(live.displayName, privacy: .public); updating anyway")
-            if userInitiated { showToast(L("toast.backupBeforeUpdateFailed")) }
+            showToast(L("toast.backupBeforeUpdateFailed"))
+            return true
         }
     }
 }

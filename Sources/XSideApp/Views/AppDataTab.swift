@@ -22,7 +22,7 @@ import XSideCore
             return true
         case .unchanged: model.showToast(L("toast.backedUp.unchanged")); return true
         case .cancelled: model.showToast(L("toast.backupCancelled")); return false
-        case .failed: alert(L("fiche.data.backUpNow.failed")); return false
+        case .failed(let reason): alert(reason ?? L("fiche.data.backUpNow.failed")); return false
         }
     }
 

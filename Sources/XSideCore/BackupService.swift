@@ -89,8 +89,10 @@ public struct BackupService: DataBackingUp {
             listed = try await container.listFiles(signedBundleID: signedBundleID, deviceID: deviceID)
         }
         guard let entries = listed else { throw XSideError.commandFailed(tool: "devicectl", status: 1) }
-        // Paths the Mac can't keep apart (case, Unicode normalization) are refused before any copy.
-        guard AppDataContainer.macCollision(in: entries.map(\.relativePath)) == nil else {
+        // Paths the Mac can't keep apart (case, Unicode normalization) are refused before any copy,
+        // among those copied: excluded subtrees (tmp, caches when off) never reach the Mac.
+        let kept = entries.filter { !excluded.contains(where: $0.relativePath.hasPrefix) }
+        guard AppDataContainer.macCollision(in: kept.map(\.relativePath)) == nil else {
             throw XSideError.unsafeBackupPaths
         }
         // Copy whole clean directories in one devicectl call each, not file by file: an app with
@@ -103,14 +105,18 @@ public struct BackupService: DataBackingUp {
             try Task.checkCancellation() // Cancel stops between copies; the defer removes the temp
             let dest = t.path.isEmpty ? temp : temp.appendingPathComponent(t.path)
             let source = t.path.isEmpty ? "/" : (t.isDirectory ? String(t.path.dropLast()) : t.path)
-            // devicectl drops the source's contents into an existing destination directory.
-            try fm.createDirectory(at: t.isDirectory ? dest : dest.deletingLastPathComponent(),
-                                   withIntermediateDirectories: true)
+            // devicectl drops the source's contents into an existing destination directory. Never
+            // created through a link an earlier pull left (createDirectory would follow it).
+            let folder = t.isDirectory ? dest : dest.deletingLastPathComponent()
+            guard AppDataContainer.isInside(folder, temp) else { throw XSideError.unsafeBackupPaths }
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: source, to: dest,
                                      within: temp)
             filesDone += t.files; bytesDone += t.bytes
             progress(filesDone, filesTotal, bytesDone, bytesTotal)
         }
+        // A dyld cache written after the listing came with a whole Library/: never kept.
+        try AppDataContainer.remove(temp.appendingPathComponent(AppDataContainer.dyldCachePrefix), within: temp)
 
         if onlyIfChanged,
            let newest = await store.list(signedBundleID: signedBundleID, deviceID: deviceID).first,
@@ -172,7 +178,10 @@ public struct BackupService: DataBackingUp {
         // Every proper directory ancestor of an excluded prefix must be descended into, never copied
         // whole (that would pull the excluded subtree). The container root is "".
         var split: Set<String> = []
-        for prefix in excluded {
+        // The dyld cache only splits Library/ when the listing has it: otherwise Library/ is copied
+        // whole (one call, not one per child of Library/ and Library/Caches/).
+        for prefix in excluded where prefix != AppDataContainer.dyldCachePrefix
+            || entries.contains(where: { $0.relativePath.hasPrefix(prefix) }) {
             let comps = prefix.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
             var acc = ""
             split.insert(acc)

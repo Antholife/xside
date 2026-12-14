@@ -40,9 +40,15 @@ enum AppActions {
         guard let choice = AppRowAlerts.confirmUninstall(app: app, device: deviceName, backUpFirstDefault: backUpDefault,
                                                          canBackUp: reachable, backupBytes: bytes) else { return }
         Task {
+            // The last backup completes before the app is removed. A failed one asks first: the
+            // uninstall deletes the app's data with it.
+            if choice.backUpFirst, case .failed(let reason) = await model.backUpNow(entry) {
+                let proceed = await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+                    present { done.resume(returning: AppRowAlerts.uninstallAfterFailedBackup(app: app, reason: reason)) }
+                }
+                guard proceed else { return }
+            }
             do {
-                // The last backup completes before the app is removed (a failed one doesn't block it).
-                if choice.backUpFirst { await model.backUpNow(entry) }
                 try await model.uninstall(entry, deleteBackups: choice.deleteBackups)
                 model.showToast(L("toast.uninstalled", app))
                 // Not uninstalled when the row was busy meanwhile: still listed then.

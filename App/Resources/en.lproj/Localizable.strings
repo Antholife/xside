@@ -121,7 +121,7 @@
 "error.deviceLocked" = "The device is locked. Unlock it and try again.";
 "error.developerModeDisabled" = "Developer Mode is off on this device. Turn it on in Settings > Privacy & Security > Developer Mode (the device restarts), then try again.";
 "error.appRemovedFromDevice" = "The app was deleted from this device: XSide stopped refreshing it there.";
-"error.unsafeBackupPaths" = "Backup not possible: this app's data holds file names your Mac can't keep apart (they differ only by case or accents). Nothing was copied.";
+"error.unsafeBackupPaths" = "Backup stopped for safety: this app's data holds file names your Mac can't keep apart (they differ only by case or accents), or paths XSide refuses to copy. No backup was kept.";
 "error.maxAppsReached" = "This device already has 3 apps installed with a free account. Delete one to continue.";
 "error.encryptedIPA" = "App Store IPAs are encrypted and can't be installed.";
 "error.invalidIPA" = "This file isn't a valid app. Choose an .ipa file.\nReason: %@";
@@ -401,6 +401,9 @@
 "popover.app.uninstallMessage" = "The app and its data will be deleted from the device, and XSide will stop refreshing it.";
 "popover.app.uninstall" = "Uninstall";
 "popover.app.uninstallFailedTitle" = "Couldn't uninstall %1$@ from %2$@";
+"popover.app.uninstallBackupFailedTitle" = "Backing up %@ failed";
+"popover.app.uninstallBackupFailed.text" = "The app wasn't uninstalled. If you uninstall it anyway, its data on the device is deleted without this last backup.";
+"popover.app.uninstallAnyway" = "Uninstall anyway";
 "popover.app.uninstallFailedFallback" = "You can also stop refreshing it: it stays on the device and stops opening once it expires.";
 "popover.app.stopTitle" = "Stop refreshing %@?";
 "popover.app.stopMessage" = "XSide will stop refreshing %1$@ on %2$@. The app stays on the device and stops opening once it expires. You can resume at any time.";
@@ -1210,6 +1213,8 @@
 "backup.full.count" = "%d apps · ≈ %@";
 "backup.full.done" = "Full backup: %d apps saved.";
 "backup.full.failed" = "The backup failed. Check that the devices are reachable.";
+"backup.full.dataMissing" = "Saved without their data (capturing it failed): %@.";
+"backup.full.appsFailed" = "Not saved: %@.";
 "backup.col.app" = "App";
 "backup.col.compat" = "Compatibility";
 "backup.col.inApp" = "In-app";

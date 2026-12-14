@@ -121,7 +121,7 @@
 "error.deviceLocked" = "L'appareil est verrouillé. Déverrouille-le puis réessaie.";
 "error.developerModeDisabled" = "Le mode développeur est désactivé sur cet appareil. Active-le dans Réglages > Confidentialité et sécurité > Mode développeur (l'appareil redémarre), puis réessaie.";
 "error.appRemovedFromDevice" = "L'app a été supprimée de cet appareil : XSide ne la rafraîchit plus dessus.";
-"error.unsafeBackupPaths" = "Sauvegarde impossible : les données de cette app contiennent des noms de fichiers que ton Mac ne sait pas garder séparés (ils ne diffèrent que par les majuscules ou les accents). Rien n'a été copié.";
+"error.unsafeBackupPaths" = "Sauvegarde arrêtée par sécurité : les données de cette app contiennent des noms de fichiers que ton Mac ne sait pas garder séparés (ils ne diffèrent que par les majuscules ou les accents), ou des chemins que XSide refuse de copier. Aucune sauvegarde n'a été gardée.";
 "error.maxAppsReached" = "Cet appareil a déjà 3 apps installées avec un compte gratuit. Supprimes-en une pour continuer.";
 "error.encryptedIPA" = "Les IPA de l'App Store sont chiffrés et ne peuvent pas être installés.";
 "error.invalidIPA" = "Ce fichier n'est pas une app valide. Choisis un fichier .ipa.\nRaison : %@";
@@ -401,6 +401,9 @@
 "popover.app.uninstallMessage" = "L'app et ses données seront supprimées de l'appareil, et XSide arrêtera de la rafraîchir.";
 "popover.app.uninstall" = "Désinstaller";
 "popover.app.uninstallFailedTitle" = "Impossible de désinstaller %1$@ de %2$@";
+"popover.app.uninstallBackupFailedTitle" = "La sauvegarde de %@ a échoué";
+"popover.app.uninstallBackupFailed.text" = "L'app n'a pas été désinstallée. Si tu la désinstalles quand même, ses données sur l'appareil seront supprimées sans cette dernière sauvegarde.";
+"popover.app.uninstallAnyway" = "Désinstaller quand même";
 "popover.app.uninstallFailedFallback" = "Tu peux aussi arrêter de la rafraîchir : elle restera sur l'appareil et cessera de s'ouvrir à son expiration.";
 "popover.app.stopTitle" = "Arrêter de rafraîchir %@ ?";
 "popover.app.stopMessage" = "XSide arrêtera de rafraîchir %1$@ sur %2$@. L'app restera sur l'appareil et cessera de s'ouvrir à son expiration. Tu pourras reprendre à tout moment.";
@@ -1210,6 +1213,8 @@
 "backup.full.count" = "%d apps · ≈ %@";
 "backup.full.done" = "Sauvegarde complète : %d apps enregistrées.";
 "backup.full.failed" = "La sauvegarde a échoué. Vérifie que les appareils sont joignables.";
+"backup.full.dataMissing" = "Enregistrées sans leurs données (la capture a échoué) : %@.";
+"backup.full.appsFailed" = "Non enregistrées : %@.";
 "backup.col.app" = "App";
 "backup.col.compat" = "Compatibilité";
 "backup.col.inApp" = "In-app";
