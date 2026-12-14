@@ -106,6 +106,32 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         #expect(runner.calls.isEmpty)
     }
 
+    /// No component under the backup folder may be a symbolic link, dangling or not: an earlier copy
+    /// can leave one there (case folding helps a later path land on it), and devicectl would write
+    /// through it, out of the folder.
+    @Test func pull_refusesAPathThroughASymlink() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-pulllink-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), outside = base.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        // A dangling link as the last component.
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("dangling"),
+                                                   withDestinationURL: base.appendingPathComponent("nowhere"))
+        // A link to a real folder outside, as an ancestor.
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Documents"), withDestinationURL: outside)
+        let runner = ContainerRunner()
+        await #expect(throws: XSideError.self) {
+            try await container(runner).pull(signedBundleID: "b", deviceID: "D1", relativePath: "x",
+                                             to: root.appendingPathComponent("dangling"), within: root)
+        }
+        await #expect(throws: XSideError.self) {
+            try await container(runner).pull(signedBundleID: "b", deviceID: "D1", relativePath: "x",
+                                             to: root.appendingPathComponent("Documents/a.db"), within: root)
+        }
+        #expect(runner.calls.isEmpty)
+    }
+
     /// A retry's cleanup only ever deletes inside the backup's own folder.
     @Test func resetDestination_refusesOutsideTheRoot() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-reset-\(UUID().uuidString)")

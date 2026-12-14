@@ -102,16 +102,22 @@ public struct AppDataContainer: Sendable {
         }
     }
 
-    /// `url` is `root` or inside it, `.`/`..` and symlinks resolved. A path that doesn't exist yet (a
-    /// file about to be pulled) is judged by its existing parent.
+    /// `url` is `root` or lies under it (`.`/`..` resolved), and no component below `root` is a symbolic
+    /// link, dangling or not, checked without following it (lstat): an earlier copy can leave a link in
+    /// the backup folder, and writing through it would leave the folder. Components that don't exist
+    /// yet (a file about to be pulled) end the check: nothing is there to be a link.
     static func isInside(_ url: URL, _ root: URL) -> Bool {
-        func resolved(_ u: URL) -> String {
-            let s = u.standardizedFileURL
-            if FileManager.default.fileExists(atPath: s.path) { return s.resolvingSymlinksInPath().path }
-            return s.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(s.lastPathComponent).path
+        let rootPath = root.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        guard path == rootPath || path.hasPrefix(rootPath + "/") else { return false }
+        let fm = FileManager.default
+        var current = URL(fileURLWithPath: rootPath, isDirectory: true)
+        for component in path.dropFirst(rootPath.count).split(separator: "/") {
+            current.appendPathComponent(String(component))
+            guard let attributes = try? fm.attributesOfItem(atPath: current.path) else { return true }
+            if attributes[.type] as? FileAttributeType == .typeSymbolicLink { return false }
         }
-        let rootPath = resolved(root), path = resolved(url)
-        return path == rootPath || path.hasPrefix(rootPath + "/")
+        return true
     }
 
     /// Empties a pull's destination before a retry: what the interrupted attempt left there (some of it
