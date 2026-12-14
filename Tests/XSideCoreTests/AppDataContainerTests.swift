@@ -71,6 +71,50 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
     /// A retried pull starts from an empty destination: what the interrupted attempt left there (some
     /// of it read-only) made every retry fail with « Permission denied » (YouTube, 2026-12-14). The
     /// directory itself is kept: devicectl copies into an existing one.
+    /// The listing comes from the device: a path that could leave the backup's folder (absolute, `..`,
+    /// `.`, empty components) is dropped, so no copy or cleanup is ever aimed outside it.
+    @Test func listFiles_dropsPathsThatCouldEscapeTheBackup() async throws {
+        let runner = ContainerRunner()
+        let paths = ["Documents/a", "../x", "/etc/y", "a/../b", "./c", "a//d", "Library/ok"]
+        let files: [[String: Any]] = paths.map { ["relativePath": $0, "resources": ["isDirectory": false], "metadata": [:]] }
+        runner.listing = try JSONSerialization.data(withJSONObject: ["result": ["files": files]])
+        let entries = try #require(try await container(runner).listFiles(signedBundleID: "b", deviceID: "D1"))
+        #expect(entries.map(\.relativePath) == ["Documents/a", "Library/ok"])
+    }
+
+    /// A retry's cleanup only ever deletes inside the backup's own folder.
+    @Test func resetDestination_refusesOutsideTheRoot() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-reset-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), outside = base.appendingPathComponent("other")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: outside.appendingPathComponent("f"))
+        defer { try? FileManager.default.removeItem(at: base) }
+        try AppDataContainer.resetDestination(outside, within: root)
+        try AppDataContainer.resetDestination(root.appendingPathComponent("../other"), within: root)
+        #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("f").path))
+    }
+
+    /// Making a leftover tree removable never changes the permissions of what a symlink in it points at.
+    @Test func resetDestination_neverFollowsSymlinks() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("xs-link-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("backup"), dest = root.appendingPathComponent("Library")
+        let external = base.appendingPathComponent("secret")
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        try Data("s".utf8).write(to: external)
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: external.path)
+        try FileManager.default.createSymbolicLink(at: dest.appendingPathComponent("link"), withDestinationURL: external)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: external.path)
+            try? FileManager.default.removeItem(at: base)
+        }
+        try AppDataContainer.resetDestination(dest, within: root)
+        let mode = try #require(try FileManager.default.attributesOfItem(atPath: external.path)[.posixPermissions] as? NSNumber)
+        #expect(mode.intValue & 0o777 == 0o400)
+        #expect(FileManager.default.fileExists(atPath: external.path))
+        #expect(!FileManager.default.fileExists(atPath: dest.appendingPathComponent("link").path))
+    }
+
     @Test func pull_retryStartsFromACleanDestination() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("xs-leftover-\(UUID().uuidString)")
         let dest = root.appendingPathComponent("Library")
@@ -78,7 +122,7 @@ private final class LeftoverRunner: CommandRunning, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: root) }
         let runner = LeftoverRunner()
         try await AppDataContainer(runner: runner, copyRetryDelay: .zero)
-            .pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library", to: dest)
+            .pull(signedBundleID: "b", deviceID: "D1", relativePath: "Library", to: dest, within: root)
         #expect(runner.attempts == 2)
         #expect(runner.sawLeftover == false)
         #expect(runner.destExisted == true)

@@ -62,7 +62,8 @@ public struct AppDataContainer: Sendable {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let plain = ISO8601DateFormatter()
         return files.compactMap { item in
-            guard let f = item as? [String: Any], let path = f["relativePath"] as? String, !path.isEmpty else { return nil }
+            guard let f = item as? [String: Any], let path = f["relativePath"] as? String,
+                  Self.isSafeRelativePath(path) else { return nil }
             let isDirectory = (f["resources"] as? [String: Any])?["isDirectory"] as? Bool == true
             let metadata = f["metadata"] as? [String: Any] ?? [:]
             let dateText = metadata["lastModDate"] as? String
@@ -73,33 +74,54 @@ public struct AppDataContainer: Sendable {
     }
 
     /// Copies `relativePath` of the container to `dest` on the Mac.
-    public func pull(signedBundleID: String, deviceID: String, relativePath: String, to dest: URL) async throws {
+    /// `root`: the backup's own folder that `dest` lies in. A retry empties `dest` first, and only ever
+    /// inside `root`; without one, a retry just runs again over what's there.
+    public func pull(signedBundleID: String, deviceID: String, relativePath: String, to dest: URL,
+                     within root: URL? = nil) async throws {
         try await copy(["devicectl", "device", "copy", "from", "--device", deviceID,
                         "--domain-type", "appDataContainer", "--domain-identifier", signedBundleID,
                         "--source", relativePath, "--destination", dest.path],
-                       beforeRetry: { try Self.resetDestination(dest) })
+                       beforeRetry: { try Self.resetDestination(dest, within: root) })
+    }
+
+    /// A container path from the device's listing that stays inside the backup's folder: relative,
+    /// and no `.`, `..` or empty component (one trailing `/` is allowed). The listing is the device's
+    /// word, so nothing in it is trusted to stay put.
+    static func isSafeRelativePath(_ path: String) -> Bool {
+        guard !path.isEmpty, !path.hasPrefix("/") else { return false }
+        let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
+        let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
+        return !parts.isEmpty && !parts.contains { $0.isEmpty || $0 == "." || $0 == ".." }
     }
 
     /// Empties a pull's destination before a retry: what the interrupted attempt left there (some of it
     /// read-only) must not make the next one fail with « Permission denied ». A directory is recreated
-    /// empty, since devicectl copies into an existing one; a file is just removed.
-    static func resetDestination(_ dest: URL) throws {
+    /// empty, since devicectl copies into an existing one; a file is just removed. Refused (nothing
+    /// deleted) unless `dest`, symlinks resolved, is `root` or inside it.
+    static func resetDestination(_ dest: URL, within root: URL?) throws {
+        guard let root else { return }
         let fm = FileManager.default
-        var isDirectory: ObjCBool = false
-        guard fm.fileExists(atPath: dest.path, isDirectory: &isDirectory) else { return }
-        makeWritable(dest)
+        let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
+        let destPath = dest.standardizedFileURL.resolvingSymlinksInPath().path
+        guard destPath == rootPath || destPath.hasPrefix(rootPath + "/") else { return }
+        // The item itself, not what a link points at.
+        guard let type = (try? fm.attributesOfItem(atPath: dest.path))?[.type] as? FileAttributeType else { return }
+        let isDirectory = type == .typeDirectory
+        if isDirectory { makeDirectoriesWritable(dest) }
         try fm.removeItem(at: dest)
-        if isDirectory.boolValue { try fm.createDirectory(at: dest, withIntermediateDirectories: true) }
+        if isDirectory { try fm.createDirectory(at: dest, withIntermediateDirectories: true) }
     }
 
-    /// Adds the owner's write permission across a tree, so a read-only directory left by a copy doesn't
-    /// stop what's inside it from being removed.
-    private static func makeWritable(_ url: URL) {
+    /// Adds the owner's write bit to every real directory of a tree (all that removing its entries
+    /// needs), never through a symbolic link: a link in it can't make this touch anything outside.
+    private static func makeDirectoriesWritable(_ url: URL) {
         let fm = FileManager.default
         let inside = (fm.enumerator(atPath: url.path)?.allObjects as? [String] ?? []).map { url.appendingPathComponent($0).path }
         for path in [url.path] + inside {
-            guard let mode = (try? fm.attributesOfItem(atPath: path))?[.posixPermissions] as? NSNumber else { continue }
-            try? fm.setAttributes([.posixPermissions: mode.intValue | 0o200], ofItemAtPath: path)
+            guard let attributes = try? fm.attributesOfItem(atPath: path),
+                  attributes[.type] as? FileAttributeType == .typeDirectory,
+                  let mode = attributes[.posixPermissions] as? NSNumber else { continue }
+            _ = fchmodat(AT_FDCWD, path, mode_t(mode.intValue | 0o200), AT_SYMLINK_NOFOLLOW)
         }
     }
 

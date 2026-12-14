@@ -92,14 +92,16 @@ public struct BackupService: DataBackingUp {
                 // devicectl drops the source's contents into an existing destination directory.
                 try fm.createDirectory(at: t.isDirectory ? dest : dest.deletingLastPathComponent(),
                                        withIntermediateDirectories: true)
-                try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: source, to: dest)
+                try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: source, to: dest,
+                                         within: temp)
                 filesDone += t.files; bytesDone += t.bytes
                 progress(filesDone, filesTotal, bytesDone, bytesTotal)
             }
         } else {
             // Listing unavailable (unsupported, or the device blinked): copy everything, then prune.
             progress(0, 0, 0, 0) // unknown total: indeterminate
-            try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: "/", to: temp)
+            try await container.pull(signedBundleID: signedBundleID, deviceID: deviceID, relativePath: "/", to: temp,
+                                     within: temp)
             for prefix in excluded {
                 try? fm.removeItem(at: temp.appendingPathComponent(String(prefix.dropLast())))
             }
